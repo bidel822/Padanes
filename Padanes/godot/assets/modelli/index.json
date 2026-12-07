@@ -1,0 +1,1981 @@
+{
+ "ballerini": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "bimbo": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "boss_casaro": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_cassiera": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_giostra": {
+  "anims": {
+   "spin": 6
+  },
+  "bk": "g",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_guardiaforesta": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_liscio": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_pescatorone": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "f",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_poliziotto": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_polpo": {
+  "anims": {
+   "idle": 8,
+   "windup": 2
+  },
+  "bk": "p",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_sindaco": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_umarell": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "boss_verro": {
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "windup": 2
+  },
+  "bk": "h",
+  "fpp": 4,
+  "kind": "boss"
+ },
+ "cacciatore": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "cane": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "walk4"
+ },
+ "carrello": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "roll"
+ },
+ "casolare": {
+  "anims": {},
+  "bbox": [
+   -6.5,
+   -4.676,
+   -0.1,
+   15.6,
+   4.676,
+   9.885
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "cavallino": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "bounce"
+ },
+ "ciabattone": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "ciclista": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "pedal"
+ },
+ "clown": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "commesso": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "f_caseificio": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -0.466,
+   0.0,
+   47.429,
+   6.466,
+   6.849
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_comune": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -1.0,
+   -0.005,
+   47.429,
+   6.0,
+   10.6
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_florida": {
+  "anims": {},
+  "bbox": [
+   -2.848,
+   0.26,
+   -0.3,
+   49.589,
+   9.5,
+   5.378
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_piazza": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -0.84,
+   0.0,
+   47.429,
+   6.0,
+   11.0
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_piscina": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -0.25,
+   0.0,
+   47.429,
+   6.25,
+   6.9
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_porcilaia": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -0.187,
+   -0.15,
+   47.429,
+   6.187,
+   6.53
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_resid": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -0.35,
+   0.0,
+   47.429,
+   9.1,
+   8.881
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_sagra": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   1.47,
+   0.0,
+   47.429,
+   14.1,
+   9.0
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_sanlorenzo": {
+  "anims": {},
+  "bbox": [
+   -3.285,
+   0.26,
+   -0.3,
+   49.907,
+   10.0,
+   5.365
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_super": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -1.2,
+   0.0,
+   47.429,
+   6.0,
+   7.0
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "f_super_boss": {
+  "anims": {},
+  "bbox": [
+   -1.714,
+   -1.2,
+   0.0,
+   47.429,
+   6.0,
+   7.0
+  ],
+  "fpp": 4,
+  "kind": "facade"
+ },
+ "faldone": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "walk2"
+ },
+ "fisarmonica": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "forma": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "wheel"
+ },
+ "garzone": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "giardiniere": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "giocatore1": {
+  "anims": {
+   "dash": 4,
+   "down": 4,
+   "idle": 8,
+   "run": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "giocatore2": {
+  "anims": {
+   "dash": 4,
+   "down": 4,
+   "idle": 8,
+   "run": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "impiegato": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "macellaio": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "medusa": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "float"
+ },
+ "moscone": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "buzz"
+ },
+ "mucca": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "walk4"
+ },
+ "muratore": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "npc1": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "npc2": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "npc3": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "npc4": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "npc5": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "npc6": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "npc7": {
+  "anims": {
+   "idle": 8
+  },
+  "fpp": 4,
+  "kind": "mask"
+ },
+ "nuotatore": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "nutria": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "walk4"
+ },
+ "p_bagnino": {
+  "anims": {},
+  "bbox": [
+   -1.7,
+   -0.691,
+   -0.006,
+   0.71,
+   1.591,
+   4.0
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barile_bidone": {
+  "anims": {},
+  "bbox": [
+   -0.5,
+   -0.329,
+   -0.037,
+   0.5,
+   0.32,
+   0.91
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barile_biogas": {
+  "anims": {},
+  "bbox": [
+   -0.45,
+   -0.329,
+   -0.037,
+   0.45,
+   0.32,
+   0.96
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barile_cloro": {
+  "anims": {},
+  "bbox": [
+   -0.37,
+   -0.43,
+   -0.01,
+   0.37,
+   0.318,
+   0.94
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barile_fuochi": {
+  "anims": {},
+  "bbox": [
+   -0.42,
+   -0.285,
+   -0.01,
+   0.42,
+   0.285,
+   0.979
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barile_gpl": {
+  "anims": {},
+  "bbox": [
+   -0.27,
+   -0.289,
+   0.0,
+   0.27,
+   0.266,
+   1.02
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barile_tanica": {
+  "anims": {},
+  "bbox": [
+   -0.55,
+   -0.35,
+   -0.037,
+   0.55,
+   0.35,
+   0.52
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_barrier": {
+  "anims": {},
+  "bbox": [
+   -1.715,
+   -0.4,
+   -0.01,
+   1.725,
+   0.4,
+   1.01
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_bench": {
+  "anims": {},
+  "bbox": [
+   -1.3,
+   -0.27,
+   -0.003,
+   1.3,
+   0.333,
+   0.922
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_bin": {
+  "anims": {},
+  "bbox": [
+   -0.79,
+   -0.541,
+   -0.0,
+   0.79,
+   0.58,
+   1.352
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_botti": {
+  "anims": {},
+  "bbox": [
+   -1.62,
+   -0.7,
+   -0.04,
+   1.62,
+   0.6,
+   2.35
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_bus": {
+  "anims": {},
+  "bbox": [
+   -4.61,
+   -1.4,
+   -0.131,
+   4.674,
+   1.221,
+   3.023
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_cabinet": {
+  "anims": {},
+  "bbox": [
+   -0.82,
+   -0.365,
+   0.0,
+   0.82,
+   0.325,
+   1.726
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_capanno": {
+  "anims": {},
+  "bbox": [
+   -2.15,
+   -2.611,
+   0.0,
+   2.15,
+   1.429,
+   2.879
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_0": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.445
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_1": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.445
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_2": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.445
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_3": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.445
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_4": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.445
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_5": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.445
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_car_burnt": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.885,
+   -0.0,
+   1.87,
+   0.885,
+   1.355
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_chair": {
+  "anims": {},
+  "bbox": [
+   -0.785,
+   -0.665,
+   -0.003,
+   0.785,
+   0.53,
+   3.421
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_checkout": {
+  "anims": {},
+  "bbox": [
+   -1.9,
+   -0.4,
+   0.0,
+   1.925,
+   0.4,
+   1.625
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_column": {
+  "anims": {},
+  "bbox": [
+   -0.925,
+   -0.925,
+   0.0,
+   0.925,
+   0.925,
+   5.455
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_cone": {
+  "anims": {},
+  "bbox": [
+   -0.23,
+   -0.23,
+   0.0,
+   0.23,
+   0.23,
+   0.76
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_crate": {
+  "anims": {},
+  "bbox": [
+   -0.77,
+   -0.639,
+   0.0,
+   0.77,
+   0.62,
+   1.2
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_cuccagna": {
+  "anims": {},
+  "bbox": [
+   -1.24,
+   -1.15,
+   0.0,
+   1.15,
+   1.249,
+   8.02
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": [
+   "Ruota",
+   "Raggio",
+   "Spago",
+   "Premio",
+   "Nastro",
+   "Bandierina"
+  ]
+ },
+ "p_deckchair": {
+  "anims": {},
+  "bbox": [
+   -0.58,
+   -1.0,
+   0.0,
+   0.58,
+   1.0,
+   0.807
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_desk": {
+  "anims": {},
+  "bbox": [
+   -1.2,
+   -0.5,
+   0.0,
+   1.2,
+   0.5,
+   1.21
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_edicola": {
+  "anims": {},
+  "bbox": [
+   -2.1,
+   -1.696,
+   0.0,
+   2.1,
+   1.196,
+   2.842
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_fioriera": {
+  "anims": {},
+  "bbox": [
+   -2.075,
+   -0.56,
+   0.0,
+   2.075,
+   0.56,
+   1.177
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_fontanella": {
+  "anims": {},
+  "bbox": [
+   -0.35,
+   -0.418,
+   0.0,
+   0.35,
+   0.22,
+   1.59
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_fountain": {
+  "anims": {},
+  "bbox": [
+   -2.35,
+   -2.35,
+   0.0,
+   2.35,
+   2.35,
+   2.66
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_freezer": {
+  "anims": {},
+  "bbox": [
+   -2.105,
+   -0.53,
+   0.0,
+   2.105,
+   0.53,
+   0.965
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_gazebo": {
+  "anims": {},
+  "bbox": [
+   -2.75,
+   -3.4,
+   0.0,
+   2.75,
+   2.75,
+   5.0
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": [
+   "Arco",
+   "Cupola",
+   "Gronda",
+   "Pinnacolo",
+   "Pomo",
+   "Lanterna"
+  ]
+ },
+ "p_hedge": {
+  "anims": {},
+  "bbox": [
+   -2.17,
+   -0.546,
+   0.005,
+   2.17,
+   0.549,
+   1.187
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_hedge_long": {
+  "anims": {},
+  "bbox": [
+   -4.27,
+   -0.546,
+   0.005,
+   4.27,
+   0.549,
+   1.194
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_lamp": {
+  "anims": {},
+  "bbox": [
+   -0.28,
+   -0.28,
+   0.0,
+   0.28,
+   0.28,
+   4.0
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_log": {
+  "anims": {},
+  "bbox": [
+   -1.67,
+   -0.38,
+   -0.02,
+   1.67,
+   0.38,
+   0.993
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_longtable": {
+  "anims": {},
+  "bbox": [
+   -2.81,
+   -1.0,
+   0.0,
+   2.81,
+   1.0,
+   1.16
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_milkcan": {
+  "anims": {},
+  "bbox": [
+   -0.29,
+   -0.29,
+   0.0,
+   0.29,
+   0.29,
+   1.15
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_monumento": {
+  "anims": {},
+  "bbox": [
+   -1.8,
+   -1.8,
+   0.0,
+   1.8,
+   1.8,
+   5.827
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": [
+   "Statua",
+   "Piccione"
+  ]
+ },
+ "p_monumento_sindaco": {
+  "anims": {},
+  "bbox": [
+   -1.8,
+   -1.8,
+   0.0,
+   1.8,
+   1.8,
+   5.827
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": [
+   "Statua",
+   "Piccione"
+  ]
+ },
+ "p_negozio_armeria": {
+  "anims": {},
+  "bbox": [
+   -2.11,
+   -0.9,
+   0.0,
+   2.11,
+   0.905,
+   3.38
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_negozio_bottega": {
+  "anims": {},
+  "bbox": [
+   -2.11,
+   -0.9,
+   0.0,
+   2.11,
+   0.905,
+   3.38
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_negozio_tiro": {
+  "anims": {},
+  "bbox": [
+   -2.11,
+   -0.9,
+   0.0,
+   2.11,
+   0.905,
+   3.38
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_pallet": {
+  "anims": {},
+  "bbox": [
+   -0.8,
+   -0.804,
+   0.01,
+   0.8,
+   0.78,
+   1.15
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_piramide": {
+  "anims": {},
+  "bbox": [
+   -0.8,
+   -0.8,
+   -0.06,
+   1.2,
+   0.8,
+   2.275
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_plant": {
+  "anims": {},
+  "bbox": [
+   -0.766,
+   -0.674,
+   0.0,
+   0.646,
+   0.78,
+   1.44
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_pond": {
+  "anims": {},
+  "bbox": [
+   -4.314,
+   -6.104,
+   -0.1,
+   4.314,
+   6.104,
+   0.2
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_pool": {
+  "anims": {},
+  "bbox": [
+   -7.829,
+   -6.128,
+   -0.62,
+   7.829,
+   6.426,
+   0.907
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_pool_boss": {
+  "anims": {},
+  "bbox": [
+   -11.257,
+   -9.864,
+   -0.62,
+   11.257,
+   10.364,
+   0.907
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_pressa": {
+  "anims": {},
+  "bbox": [
+   -2.0,
+   -0.725,
+   0.0,
+   2.0,
+   1.08,
+   2.4
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_rack": {
+  "anims": {},
+  "bbox": [
+   -1.3,
+   -0.05,
+   0.0,
+   1.3,
+   0.305,
+   2.66
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_reeds": {
+  "anims": {},
+  "bbox": [
+   -0.348,
+   -0.265,
+   -0.001,
+   0.372,
+   0.261,
+   1.259
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_roccia": {
+  "anims": {},
+  "bbox": [
+   -1.098,
+   -1.019,
+   -0.284,
+   1.533,
+   1.011,
+   1.139
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_sandbox": {
+  "anims": {},
+  "bbox": [
+   -2.286,
+   -2.74,
+   0.0,
+   2.286,
+   2.74,
+   0.42
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_scaffold": {
+  "anims": {},
+  "bbox": [
+   -1.85,
+   -0.75,
+   0.0,
+   1.85,
+   0.765,
+   4.2
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_shelf_0": {
+  "anims": {},
+  "bbox": [
+   -3.23,
+   -0.45,
+   0.0,
+   3.23,
+   0.45,
+   2.3
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_shelf_1": {
+  "anims": {},
+  "bbox": [
+   -3.23,
+   -0.45,
+   0.0,
+   3.23,
+   0.45,
+   2.3
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_shopdesk": {
+  "anims": {},
+  "bbox": [
+   -2.2,
+   -0.525,
+   0.0,
+   2.2,
+   0.525,
+   1.44
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_silos": {
+  "anims": {},
+  "bbox": [
+   -1.55,
+   -1.575,
+   -0.07,
+   1.55,
+   1.54,
+   7.8
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_slide": {
+  "anims": {},
+  "bbox": [
+   -0.6,
+   -2.1,
+   0.0,
+   0.6,
+   2.05,
+   2.53
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_speaker": {
+  "anims": {},
+  "bbox": [
+   -0.73,
+   -0.56,
+   -0.01,
+   0.73,
+   0.51,
+   2.51
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_stand_0": {
+  "anims": {},
+  "bbox": [
+   -2.5,
+   -0.744,
+   0.0,
+   2.5,
+   0.737,
+   3.55
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_stand_1": {
+  "anims": {},
+  "bbox": [
+   -2.5,
+   -0.744,
+   0.0,
+   2.5,
+   0.737,
+   3.55
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_stand_2": {
+  "anims": {},
+  "bbox": [
+   -2.5,
+   -0.744,
+   0.0,
+   2.5,
+   0.737,
+   3.55
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_swing": {
+  "anims": {
+   "idle": 6
+  },
+  "bbox": [
+   -2.11,
+   -0.598,
+   -0.011,
+   2.11,
+   0.598,
+   2.455
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_table": {
+  "anims": {},
+  "bbox": [
+   -0.777,
+   -1.137,
+   0.0,
+   1.195,
+   1.131,
+   0.89
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_torch": {
+  "anims": {},
+  "bbox": [
+   -0.22,
+   -0.22,
+   0.0,
+   0.22,
+   0.22,
+   2.18
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_tree": {
+  "anims": {},
+  "bbox": [
+   -2.025,
+   -1.833,
+   -0.05,
+   2.1,
+   2.033,
+   4.65
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": [
+   "Chioma",
+   "Fronda",
+   "Cima"
+  ]
+ },
+ "p_umbrella": {
+  "anims": {},
+  "bbox": [
+   -2.0,
+   -2.0,
+   0.0,
+   2.0,
+   2.0,
+   3.0
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": [
+   "Spicchio",
+   "Puntale"
+  ]
+ },
+ "p_vat": {
+  "anims": {},
+  "bbox": [
+   -1.61,
+   -1.61,
+   0.0,
+   1.614,
+   1.61,
+   2.308
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_wheel": {
+  "anims": {},
+  "bbox": [
+   -0.78,
+   -0.78,
+   0.0,
+   0.78,
+   0.78,
+   0.425
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_wheelrack_0": {
+  "anims": {},
+  "bbox": [
+   -3.0,
+   -0.45,
+   0.0,
+   3.0,
+   0.45,
+   2.9
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "p_wheelrack_1": {
+  "anims": {},
+  "bbox": [
+   -3.0,
+   -0.45,
+   0.0,
+   3.0,
+   0.45,
+   2.9
+  ],
+  "fpp": 4,
+  "kind": "prop",
+  "top": []
+ },
+ "palloncino": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "float"
+ },
+ "papera": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "waddle"
+ },
+ "pescatore": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "piccione": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "fly"
+ },
+ "porcellino": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "walk4"
+ },
+ "postino": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "rezdora": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "scaffalista": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "scartoffia": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "flutter"
+ },
+ "signora": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "tuffatore": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "ubriaco": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "vigile": {
+  "anims": {
+   "strike": 2,
+   "walk": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "zombie"
+ },
+ "w_badile": {
+  "anims": {},
+  "bbox": [
+   -0.157,
+   -0.097,
+   -0.257,
+   1.6,
+   0.097,
+   0.257
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_balestra": {
+  "anims": {},
+  "bbox": [
+   -0.184,
+   -0.103,
+   -0.417,
+   1.0,
+   0.063,
+   0.418
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_cotechini": {
+  "anims": {},
+  "bbox": [
+   0.029,
+   -0.211,
+   -0.403,
+   0.85,
+   0.211,
+   0.211
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_doppietta": {
+  "anims": {},
+  "bbox": [
+   -0.171,
+   -0.074,
+   -0.229,
+   1.153,
+   0.066,
+   0.107
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_falce": {
+  "anims": {},
+  "bbox": [
+   -0.114,
+   -0.057,
+   -0.2,
+   1.271,
+   0.057,
+   0.971
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_fionda": {
+  "anims": {},
+  "bbox": [
+   0.057,
+   -0.074,
+   -0.266,
+   0.735,
+   0.073,
+   0.266
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_fisarmonica": {
+  "anims": {},
+  "bbox": [
+   0.129,
+   -0.234,
+   -0.429,
+   1.491,
+   0.229,
+   0.429
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_forcone": {
+  "anims": {},
+  "bbox": [
+   -0.171,
+   -0.086,
+   -0.273,
+   1.771,
+   0.086,
+   0.273
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_lanciaforme": {
+  "anims": {},
+  "bbox": [
+   -0.029,
+   -0.18,
+   -0.403,
+   1.257,
+   0.18,
+   0.343
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_mannaia": {
+  "anims": {},
+  "bbox": [
+   -0.143,
+   -0.071,
+   -0.091,
+   1.531,
+   0.071,
+   0.714
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_mestolo": {
+  "anims": {},
+  "bbox": [
+   -0.177,
+   -0.267,
+   -0.314,
+   1.429,
+   0.267,
+   0.314
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_motosega": {
+  "anims": {},
+  "bbox": [
+   -0.286,
+   -0.193,
+   -0.229,
+   1.725,
+   0.193,
+   0.359
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_remo": {
+  "anims": {},
+  "bbox": [
+   -0.357,
+   -0.063,
+   -0.22,
+   2.114,
+   0.063,
+   0.22
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_sparachiodi": {
+  "anims": {},
+  "bbox": [
+   0.079,
+   -0.12,
+   -0.482,
+   0.914,
+   0.12,
+   0.129
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_spino": {
+  "anims": {},
+  "bbox": [
+   -0.114,
+   -0.199,
+   -0.189,
+   1.692,
+   0.199,
+   0.189
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_tromba": {
+  "anims": {},
+  "bbox": [
+   -0.029,
+   -0.294,
+   -0.294,
+   1.358,
+   0.294,
+   0.322
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "w_verderame": {
+  "anims": {},
+  "bbox": [
+   -0.124,
+   -0.26,
+   -0.194,
+   0.943,
+   0.225,
+   0.535
+  ],
+  "fpp": 4,
+  "kind": "weapon"
+ },
+ "zanzara": {
+  "anims": {
+   "move": 8,
+   "windup": 2
+  },
+  "fpp": 4,
+  "kind": "creature",
+  "style": "buzz"
+ }
+}

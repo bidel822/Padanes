@@ -331,4 +331,4 @@ PR.BUILDERS.update(NEW)
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(NEW)
-    print('@@JSON@@' + json.dumps(PR.run(keys, preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(PR.run(keys, preview='--preview' in argv, glb='--glb' in argv)))

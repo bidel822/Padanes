@@ -23,7 +23,11 @@ func _process(_d: float) -> void:
 		G.players = [Player.new(0, "pad0" if OS.get_cmdline_user_args().has("--pad") else "kb")]
 		print("PADS ", Input.get_connected_joypads(), " ", Inp.slots, " ", Inp.pad_names)
 		G.enter_hub()
+	if f == 40: G.view.debug_zoom = 2.1
+	if f == 46: _snap("hub_wide")
+	if f == 50: G.view.debug_zoom = 1.0
 	if f == 60: _snap("hub")
+	if f == 61 or f == 400: print("FPS ", Engine.get_frames_per_second())
 	if f == 70:
 		G.start_run()
 	if f > 70 and G.mode == "run" and G.trans == null:
@@ -36,6 +40,12 @@ func _process(_d: float) -> void:
 		if G.boss != null and not G.boss.dead and f % 60 == 0:
 			G.boss.hp = 1.0
 		if f == 300: _snap("room1")
+		# panoramica (facciate) e primo piano (modelli), poi di nuovo la vista normale
+		if f == 320: G.view.debug_zoom = 2.1
+		if f == 326: _snap("wide")
+		if f == 330: G.view.debug_zoom = 0.42
+		if f == 336: _snap("close")
+		if f == 340: G.view.debug_zoom = 1.0
 		if G.roomCleared and G.menu == null and G.pickups.is_empty() and f % 30 == 0 and not G.room.doors.is_empty():
 			rooms += 1
 			print("ROOM ", rooms, " ", G.room.kind, " ", G.room.zone.id if G.room.zone else "")

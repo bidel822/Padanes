@@ -10,6 +10,8 @@ const H := 1000.0
 const YAW := 45.0
 const PITCH := 35.0
 const ORTHO := 17.0
+const CAM_DIST := 46.0
+const MODEL_K := 1.2      # scala extra dei modelli 3D di personaggi e nemici   # distanza della camera ortografica: non cambia l'inquadratura, solo l'aria attraversata
 const TEX := ["asfalto", "ciottoli", "erba", "fango", "ghiaia", "marciapiede", "marmo_chiaro", "marmo_scuro", "parquet", "piastrelle_caseificio", "piastrelle_piscina", "prato", "terrazzo"]
 const FLOOR_TEX := {asphalt = ["asfalto", "marciapiede"], cobble = ["ciottoli", "marmo_chiaro"], dairy = ["piastrelle_caseificio", "terrazzo"], dance = ["parquet", "marmo_scuro"],
 	grass = ["erba", "fango"], marble = ["marmo_chiaro", "marmo_scuro"], mud = ["fango", "ghiaia"], park = ["prato", "ghiaia"], pool = ["piastrelle_piscina", "terrazzo"],
@@ -24,8 +26,15 @@ var moon: DirectionalLight3D
 var terrain: Node3D
 var room_root: Node3D
 var ent_root: Node3D
-var sprites := {}        # id oggetto -> Sprite3D
+var sprites := {}        # id oggetto -> Sprite3D (solo per ciò che non ha un modello 3D)
 var seen := {}
+var actors := {}         # id -> Actor3D (personaggi, nemici, boss)
+var props3d := {}        # id -> modello dell'oggetto di scena
+var weapons := {}        # id -> arma impugnata
+var seen_a := {}
+var seen_p := {}
+var seen_w := {}
+var last_t := 0.0
 var light_pool: Array = []
 var player_lights: Array = []
 var served := -1
@@ -47,6 +56,8 @@ var hud: Control
 var base_xf := Transform2D.IDENTITY
 var pxs := 1.0
 var shake_off := Vector3.ZERO
+var ground_fog: FogMaterial
+var debug_zoom := 1.0     # solo per i test (panoramiche e primi piani)
 
 func _ready() -> void:
 	G.view = self
@@ -67,15 +78,36 @@ func _build_world() -> void:
 	env.ambient_light_color = Color("#3a3050")
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.2
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 0.85
+	env.glow_intensity = 0.85
+	env.glow_strength = 1.1
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.95
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	for i in 7: env.set_glow_level(i, [0.0, 0.6, 0.9, 1.0, 0.8, 0.5, 0.0][i])
+	# contatto a terra e luce che rimbalza dai lampioni
 	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.6
+	env.ssao_radius = 0.9
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssil_enabled = true
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.9
+	# riflessi sull'acqua e sulle superfici bagnate
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	env.ssr_depth_tolerance = 0.4
+	# foschia volumetrica: i coni dei lampioni si vedono nell'aria
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0          # l'aria è pulita: la foschia sta solo a terra (FogVolume sotto)
+	env.volumetric_fog_albedo = Color("#9aa0b8")
+	env.volumetric_fog_anisotropy = 0.6
+	env.volumetric_fog_length = CAM_DIST + 40.0
+	env.volumetric_fog_detail_spread = 1.5
+	env.volumetric_fog_ambient_inject = 0.15
+	env.volumetric_fog_sky_affect = 0.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("#2a3a2a")
 	env.fog_density = 0.004
@@ -91,16 +123,58 @@ func _build_world() -> void:
 	moon = DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-52, 160, 0)
 	moon.light_color = Color("#8a9ad8")
-	moon.light_energy = 0.42
+	moon.light_energy = 0.62
+	moon.light_angular_distance = 1.2
 	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 120
+	moon.shadow_blur = 1.4
+	moon.shadow_opacity = 0.9
+	moon.light_volumetric_fog_energy = 0.25
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance = 170
 	add_child(moon)
+	# controluce freddo dalle spalle della scena: contorna sagome e spigoli
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-28, -135, 0)
+	rim.light_color = Color("#6a88d8")
+	rim.light_energy = 0.35
+	rim.light_specular = 0.8
+	rim.light_volumetric_fog_energy = 0.0
+	add_child(rim)
+	# foschia bassa sopra l'arena: più densa vicino al suolo, svanisce salendo
+	var fog := FogVolume.new()
+	fog.size = Vector3(W / K + 30, 7.0, H / K + 30)
+	fog.position = Vector3(W / K / 2, 2.5, H / K / 2)
+	var fmat := FogMaterial.new()
+	fmat.density = 0.09
+	fmat.albedo = Color("#b8bcd0")
+	fmat.height_falloff = 0.9
+	fmat.edge_fade = 0.4
+	fog.material = fmat
+	add_child(fog)
+	ground_fog = fmat
+	# terreno fisico per corpi e detriti
+	var ground := StaticBody3D.new()
+	ground.collision_layer = 1
+	var gs := CollisionShape3D.new()
+	gs.shape = WorldBoundaryShape3D.new()
+	ground.add_child(gs)
+	add_child(ground)
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = ORTHO
 	cam.near = 1.0
 	cam.far = 300.0
 	cam.current = true
+	# profondità: sfoca appena il fondo lontano e il bordo vicino (effetto diorama leggero)
+	var ca := CameraAttributesPractical.new()
+	ca.dof_blur_far_enabled = true
+	ca.dof_blur_far_distance = CAM_DIST + 17.0
+	ca.dof_blur_far_transition = 20.0
+	ca.dof_blur_near_enabled = true
+	ca.dof_blur_near_distance = CAM_DIST - 15.0
+	ca.dof_blur_near_transition = 10.0
+	ca.dof_blur_amount = 0.06
+	cam.attributes = ca
 	add_child(cam)
 	_place_camera(Vector3(W / 2 / K, 0, H / 2 / K))
 	room_root = Node3D.new(); add_child(room_root)
@@ -111,7 +185,7 @@ func _place_camera(target: Vector3) -> void:
 	var yaw := deg_to_rad(YAW)
 	var pit := deg_to_rad(PITCH)
 	var back := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))
-	cam.look_at_from_position(target + back * 90.0, target, Vector3.UP)
+	cam.look_at_from_position(target + back * CAM_DIST, target, Vector3.UP)
 
 func _floor_texture(name: String) -> Texture2D:
 	var t: Texture2D = load("res://assets/pavimenti/%s.webp" % name)
@@ -249,6 +323,12 @@ func _rebuild_room() -> void:
 	_clear_children(room_root)
 	for k in sprites.keys(): sprites[k].queue_free()
 	sprites.clear()
+	for k in actors.keys():
+		if is_instance_valid(actors[k]) and not actors[k].dying: actors[k].queue_free()
+	actors.clear()
+	props3d.clear()   # figli di room_root, già liberati sopra
+	for k in weapons.keys(): weapons[k].queue_free()
+	weapons.clear()
 	doors_key = ""
 	var R: Dictionary = G.room
 	_build_ground(R)
@@ -262,13 +342,26 @@ func _rebuild_room() -> void:
 	_box(room_root, Vector3(Wm / 2 - 3.2, 0.25, Hm + 0.3), Vector3(Wm - 6.4 + 1.2, 0.5, 0.6), wall)
 	# facciata (render di Blender) appoggiata al muro nord
 	if R.kind == "hub":
-		var t: Texture2D = load("res://assets/facciate/casolare.webp")
-		_vertical_image(room_root, t, 800 - 1392 * 0.5, 0.5, -0.35)
+		var cm := Models.instance("casolare") if Models.has("casolare") else null
+		if cm != null:
+			# casolare 3D centrato sul muro nord, con la gronda appena dietro la linea del cortile
+			var bb: Array = Models.info("casolare").bbox
+			room_root.add_child(cm)
+			cm.position = Vector3(W / 2 / K - (bb[0] + bb[3]) / 2, 0, -0.3 + bb[1])
+			for mi in cm.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		else:
+			var t: Texture2D = load("res://assets/facciate/casolare.webp")
+			_vertical_image(room_root, t, 800 - 1392 * 0.5, 0.5, -0.35)
 		_box(room_root, Vector3(Wm / 2, 1.2, -0.9), Vector3(Wm + 2, 2.4, 0.6), wall)
 	else:
 		var fid: String = "super_boss" if zid == "super" and R.kind == "boss" else zid
 		var p := "res://assets/facciate/%s.webp" % fid
-		if ResourceLoader.exists(p): _vertical_image(room_root, load(p), -60, 1720.0 / 2580.0, -0.35)
+		var fm := Models.instance("f_" + fid) if Models.has("f_" + fid) else null
+		if fm != null:
+			room_root.add_child(fm)
+			fm.position = Vector3(0, 0, -0.05)
+			for mi in fm.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		elif ResourceLoader.exists(p): _vertical_image(room_root, load(p), -60, 1720.0 / 2580.0, -0.35)
 		else: _box(room_root, Vector3(Wm / 2, 3, -0.6), Vector3(Wm + 2, 6, 0.6), wall)
 	# oggetti a pavimento: acqua e sabbia come geometria vera
 	for o in R.props:
@@ -308,6 +401,7 @@ func _rebuild_room() -> void:
 		var amb := U.col(zone.ambient)
 		env.ambient_light_color = Color(amb.r, amb.g, amb.b).lightened(0.32)
 		env.fog_light_color = U.col(zone.fog).darkened(0.72)
+		if ground_fog: ground_fog.albedo = U.col(zone.fog).lerp(Color("#b8bcd0"), 0.55)
 	else:
 		env.ambient_light_color = Color("#3a3048")
 		env.fog_light_color = Color("#2a2a1a")
@@ -391,7 +485,7 @@ func _process(_d: float) -> void:
 	if served != G.room_serial: _rebuild_room()
 	var sh: float = FX.shake
 	shake_off = Vector3(randf_range(-sh, sh), 0, randf_range(-sh, sh)) / K * 0.6
-	cam.size = ORTHO / maxf(0.5, G.cam.z)
+	cam.size = ORTHO / maxf(0.5, G.cam.z) * debug_zoom
 	_place_camera(Vector3(G.cam.x / K, 0, G.cam.y / K) + shake_off)
 	shake_off = Vector3.ZERO
 	# assi dello schermo sul pavimento per i comandi
@@ -455,52 +549,172 @@ func _place(s: Sprite3D, x: float, y: float, h := 0.0, toward := 0.0) -> void:
 	if toward != 0.0: p += cam.global_basis.z * toward
 	s.position = p
 
+# ---------------------------------------------------------------- modelli 3D
+func _actor(id: int, key: String) -> Actor3D:
+	var a: Actor3D = actors.get(id)
+	if a != null and (not is_instance_valid(a) or a.key != key):
+		if is_instance_valid(a) and not a.dying: a.queue_free()
+		actors.erase(id); a = null
+	if a == null:
+		if not Models.has(key): return null
+		a = Actor3D.new()
+		if not a.setup(key):
+			a.free(); return null
+		ent_root.add_child(a)
+		actors[id] = a
+	seen_a[id] = true
+	return a
+
+func _prop3d(id: int, key: String) -> Node3D:
+	var n: Node3D = props3d.get(id)
+	if n == null:
+		if not Models.has(key): return null
+		n = Models.instance(key)
+		if n == null: return null
+		n.set_meta("key", key)
+		var top: Array = Models.info(key).get("top", [])
+		var tops := []
+		var all := []
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			all.append(m)
+			for pre in top:
+				if String(m.name).begins_with(pre): tops.append(m); break
+		n.set_meta("tops", tops)
+		n.set_meta("meshes", all)
+		room_root.add_child(n)
+		props3d[id] = n
+	seen_p[id] = true
+	return n
+
+# velocità di un'animazione legata a un contatore di passi (walk): fotogrammi sprite al secondo / 6
+func _step_speed(a: Actor3D, walk: float, frames_per_cycle: float, dt: float) -> float:
+	var prev: float = a.get_meta("walk", walk)
+	a.set_meta("walk", walk)
+	if dt <= 0.0: return 0.0
+	var fps := absf(walk - prev) / dt / TAU * frames_per_cycle
+	return clampf(fps / 6.0, 0.0, 4.0)
+
+func _overlay(nodes: Array, mat: Material) -> void:
+	for m in nodes: (m as MeshInstance3D).material_overlay = mat
+
+# un oggetto distrutto va in pezzi: ogni parte diventa un corpo rigido
+func _shatter(n: Node3D, from: Vector2) -> void:
+	var parts: Array = n.get_meta("meshes", [])
+	parts.sort_custom(func(a, b): return a.get_aabb().get_volume() > b.get_aabb().get_volume())
+	var c := n.global_position
+	var made := 0
+	for m in parts:
+		if made >= 14: break
+		var mi := m as MeshInstance3D
+		var bb := mi.get_aabb()
+		var gs := mi.global_basis.get_scale()
+		var sz := (bb.size * gs).clamp(Vector3(0.06, 0.06, 0.06), Vector3(4, 4, 4))
+		if sz.x * sz.y * sz.z < 0.0004: continue
+		var gx := mi.global_transform
+		var body := RigidBody3D.new()
+		body.collision_layer = 2; body.collision_mask = 1
+		body.mass = clampf(sz.x * sz.y * sz.z * 200.0, 0.5, 80.0)
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new(); box.size = sz
+		cs.shape = box
+		body.add_child(cs)
+		room_root.add_child(body)
+		var center := gx * bb.get_center()
+		body.global_transform = Transform3D(gx.basis.orthonormalized(), center)
+		mi.get_parent().remove_child(mi)
+		body.add_child(mi)
+		mi.transform = Transform3D(Basis.IDENTITY.scaled(gs), -(bb.get_center() * gs))
+		var out := (center - Vector3(from.x / K, center.y, from.y / K))
+		out.y = 0
+		var dir := out.normalized() if out.length() > 0.01 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		body.apply_central_impulse((dir * randf_range(3, 7) + Vector3.UP * randf_range(3, 7)) * body.mass)
+		body.apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * body.mass * 2.0)
+		var tw := body.create_tween()
+		tw.tween_interval(randf_range(2.5, 3.5))
+		tw.tween_callback(func(): body.freeze = true)
+		tw.tween_property(body, "position:y", body.position.y - 1.5, 1.2)
+		tw.tween_callback(body.queue_free)
+		made += 1
+	n.queue_free()
+
+func _weapon(id: int, key: String) -> Node3D:
+	var w: Node3D = weapons.get(id)
+	if w != null and w.get_meta("key", "") != key:
+		w.queue_free(); weapons.erase(id); w = null
+	if w == null:
+		if not Models.has(key): return null
+		w = Node3D.new()
+		var m := Models.instance(key)
+		w.add_child(m)
+		for mi in m.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		w.set_meta("key", key)
+		ent_root.add_child(w)
+		weapons[id] = w
+	seen_w[id] = true
+	return w
+
 func _sync_entities() -> void:
-	seen.clear()
+	seen.clear(); seen_a.clear(); seen_p.clear(); seen_w.clear()
 	var t: float = G.time
-	var CS: float = G.CHAR_SCALE
+	var dt := clampf(t - last_t, 0.0, 0.1)
+	last_t = t
+	var CS: float = G.CHAR_SCALE * MODEL_K
 	var R: Dictionary = G.room
 	# oggetti del livello
 	for o in R.props:
 		if o.isFloor: continue
 		var key: String = G.prop_key(o)
-		if not SPR.has(key): continue
 		var id := _id_of(o)
-		var s := _sprite(id, key)
 		var x: float = o.x + o.w / 2 if o.shape == "rect" else o.x
 		var y: float = o.y + o.h / 2 if o.shape == "rect" else o.y
 		var dx := 0.0
-		var mod := Color.WHITE
 		var size := 1.0
+		var blink := false
 		if o.has("fuse"):
 			var k: float = 1 - o.fuse / o.fuseMax
 			dx = sin(t * 70) * (1 + k * 4)
-			var blink := sin(t * (8 + k * 30)) > 0
+			blink = sin(t * (8 + k * 30)) > 0
 			size = 1 + k * 0.12 + (0.03 if blink else 0.0)
-			if blink: mod = Color(1, 0.4, 0.3) * (1.5 + k)
 		elif o.get("hitT", 0.0) > 0:
 			o.hitT -= 1.0 / 60
 			dx = cos(o.get("hitAng", 0.0)) * o.hitT * 14 + sin(t * 90) * o.hitT * 7
-		var f := t * 4 if o.type == "swing" else 0.0
-		_frame(s, key, "idle", f, size, false)
+		var n := _prop3d(id, key)
+		if n != null:
+			n.position = Vector3((x + dx) / K, 0, y / K)
+			n.scale = Vector3.ONE * size
+			if o.type == "swing":
+				var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+				if ap and not ap.is_playing(): ap.play("idle")
+			var on: bool = blink
+			if n.get_meta("blink", false) != on:
+				n.set_meta("blink", on)
+				_overlay(n.get_meta("meshes"), Actor3D.flash_mat() if on else null)
+			var tops: Array = n.get_meta("tops")
+			if not tops.is_empty():
+				var under := false
+				var rad: float = o.get("canopy", 60.0) if o.type == "tree" else 70.0
+				for p in G.players:
+					if absf(p.x - x) < rad and p.y < y + 10 and p.y > y - rad * 2.3: under = true
+				var f := lerpf(n.get_meta("fade", 0.0), 0.7 if under else 0.0, 0.15)
+				n.set_meta("fade", f)
+				for m in tops: (m as MeshInstance3D).transparency = f
+				if o.type == "tree": n.rotation.y = sin(t * 0.7 + o.x) * 0.03
+			continue
+		# senza modello: lo sprite di prima
+		if not SPR.has(key): continue
+		var s := _sprite(id, key)
+		_frame(s, key, "idle", t * 4 if o.type == "swing" else 0.0, size, false)
 		_place(s, x + dx, y)
-		s.modulate = mod
-		var top := "p_%s_top" % o.type
-		if o.type == "monumento" and o.get("sindaco", false): top = "p_monumento_sindaco_top"
-		if SPR.has(top):
-			var under := false
-			for p in G.players:
-				if absf(p.x - o.x) < o.get("canopy", 60.0) and p.y < o.y + 10 and p.y > o.y - 170: under = true
-			o.fade = lerpf(o.get("fade", 0.92), 0.35 if under else 0.95, 0.15)
-			var st := _sprite(id + 500000000, top)
-			var sc: float = o.get("canopy", 75.0) / 75.0 if o.type == "tree" else 1.0
-			_frame(st, top, "idle", 0, sc, false)
-			_place(st, o.x + (sin(t + o.x) * 3 if o.type == "tree" else 0.0), o.y, 0, 0.05)
-			st.modulate = Color(1, 1, 1, o.fade)
+		s.modulate = Color(1, 0.4, 0.3) * 1.5 if blink else Color.WHITE
 	# sopravvissuti di Villa Angeli
 	if G.mode == "hub":
 		for n in G.npcs:
 			var key := "npc%d" % n.seed
+			var a := _actor(_id_of(n), key)
+			if a != null:
+				a.play("idle", 7.0 / 6.0)
+				a.tick(dt, Vector3(n.x / K, 0, n.y / K), n.face, 15.0 / 16.0 * CS)
+				continue
 			if not SPR.has(key): continue
 			var s := _sprite(_id_of(n), key)
 			_frame(s, key, "idle", (t + n.seed) * 7, 15.0 / 16.0 * CS, screen_flip(n.face))
@@ -508,26 +722,86 @@ func _sync_entities() -> void:
 	# giocatori
 	for p in G.players:
 		var key: String = p.sprite if p.sprite != "" else "giocatore%d" % (p.idx + 1)
-		if not SPR.has(key): continue
-		var s := _sprite(p.get_instance_id(), key)
+		var pid: int = p.get_instance_id()
 		var anim := "down" if p.down else ("dash" if p.dashT > 0 else ("run" if p.moving else "idle"))
+		var a := _actor(pid, key)
+		if a != null:
+			var sc: float = p.r / 16.0 * CS
+			match anim:
+				"run": a.play("run", maxf(0.4, _step_speed(a, p.walk, 8.0, dt)))
+				"dash": a.play("dash", 14.0 / 6.0, 0.06)
+				"down": a.play("down", 7.0 / 6.0, 0.25)
+				_: a.play("idle", 7.0 / 6.0)
+			if anim != "run": a.set_meta("walk", p.walk)
+			var hit: bool = p.hurtFlash > 0.2
+			if hit and not a.flashing: a.kick(Vector2(cos(p.aim + PI), sin(p.aim + PI)), 2.5)
+			a.set_flash(hit)
+			a.tick(dt, Vector3(p.x / K, 0, p.y / K), p.aim, sc, 22.0)
+			a.visible = not (p.inv > 0 and p.dashT <= 0 and not p.down and sin(t * 40) > 0.6)
+			a.set_alpha((0.35 + sin(t * 6) * 0.1) if p.ghost else 1.0)
+			# armi in mano: corpo a corpo che segue il fendente, distanza puntata dove miri
+			if not p.down and not p.ghost:
+				var wa: float = p.weaponAng
+				var ext := 6.0 if p.swing != null else 0.0
+				var w := _weapon(pid * 4 + 1, "w_" + p.melee.id)
+				if w != null:
+					w.position = Vector3((p.x + cos(wa) * (10 + ext)) / K, 0.92 * sc, (p.y + sin(wa) * (10 + ext)) / K)
+					w.basis = Basis(Vector3.UP, -wa) * Basis(Vector3.BACK, -0.3 if p.swing == null else 0.0)
+					w.scale = Vector3.ONE * sc
+				var w2 := _weapon(pid * 4 + 2, "w_" + p.ranged.id)
+				if w2 != null:
+					var ra: float = p.aim
+					w2.position = Vector3((p.x - cos(ra) * p.recoil * 6 + cos(ra) * 6) / K, 0.78 * sc, (p.y - sin(ra) * p.recoil * 6 + sin(ra) * 6) / K)
+					w2.basis = Basis(Vector3.UP, -ra) * Basis(Vector3.BACK, p.recoil * 0.6)
+					w2.scale = Vector3.ONE * sc
+			continue
+		if not SPR.has(key): continue
+		var s := _sprite(pid, key)
 		var f: float = p.walk / TAU * 8 if anim == "run" else t * (14.0 if anim == "dash" else 7.0)
 		_frame(s, key, anim, f, p.r / 16.0 * CS, screen_flip(p.aim))
 		_place(s, p.x, p.y)
-		var a := 1.0
-		if p.inv > 0 and p.dashT <= 0 and not p.down and sin(t * 40) > 0.3: a = 0.5
-		var dz := 1.0 if p.dashT > 0 else maxf(0.0, p.dashFade / 0.16)
-		a *= 1 - 0.72 * dz
-		if p.ghost: a *= 0.35 + sin(t * 6) * 0.1
+		var al := 1.0
+		if p.inv > 0 and p.dashT <= 0 and not p.down and sin(t * 40) > 0.3: al = 0.5
+		if p.ghost: al *= 0.35 + sin(t * 6) * 0.1
 		var col := Color(4, 3.4, 3.4) if p.hurtFlash > 0.2 else Color.WHITE
-		s.modulate = Color(col, a)
+		s.modulate = Color(col, al)
 	# nemici
 	for e in G.enemies:
-		if not SPR.has(e.type): continue
-		var s := _sprite(e.get_instance_id(), e.type)
+		var eid: int = e.get_instance_id()
 		var L: Dictionary = e.look if e.look != null else {}
 		var base_s: float = e.r / e.def.r if e.def != null and e.def.get("r", 0) else 1.0
 		var fy := 0.0
+		if e.flying: fy = 22 + sin(t * 4 + e.seed) * 5
+		if e.fuse > 0: base_s *= 1 + (1 - e.fuse / 0.85) * 0.3
+		var fl: bool = e.flash > 0 or (e.fuse > 0 and sin(t * 40) > 0)
+		var a := _actor(eid, e.type)
+		if a != null:
+			var zombie: bool = L.get("kind", "") == "zombie"
+			if zombie:
+				if e.windup: a.play("windup", 1.0, 0.08)
+				elif e.striking: a.play("strike", 1.0, 0.05)
+				else: a.play("walk", maxf(0.12, _step_speed(a, e.walk, 8.0, dt)) if e.moving else 0.12)
+			else:
+				var walker: bool = L.get("kind", "") in ["dog", "nutria", "cow", "piglet", "binder", "duck"]
+				if e.windup: a.play("windup", 1.0, 0.08)
+				elif walker: a.play("move", _step_speed(a, e.walk, 12.0, dt) if e.moving else 0.0)
+				else: a.play("move", (22.0 if e.charging else 10.0) / 6.0)
+			var h: float = (fy + e.z) / K
+			var sc: float = base_s * CS
+			if e.state == "spawn":
+				var k := clampf(1 - e.st / 0.7, 0, 1)
+				if e.flying: a.set_alpha(k)
+				else: h -= (1 - k) * Models.height(e.type) * sc
+			else: a.set_alpha(1.0)
+			if fl and not a.flashing: a.kick(Vector2(e.kx, e.ky), 3.0)
+			a.set_flash(fl)
+			var jit := Vector3(randf_range(-1.5, 1.5) / K, 0, 0) if e.windup else Vector3.ZERO
+			a.tick(dt, Vector3(e.x / K, h, e.y / K) + jit, e.face, sc)
+			a.set_meta("kb", Vector2(e.kx, e.ky))
+			a.set_meta("mortal", true)
+			continue
+		if not SPR.has(e.type): continue
+		var s := _sprite(eid, e.type)
 		var anim: String
 		var f: float
 		if L.get("kind", "") == "zombie":
@@ -537,32 +811,47 @@ func _sync_entities() -> void:
 			anim = "windup" if e.windup else "move"
 			var walker: bool = L.get("kind", "") in ["dog", "nutria", "cow", "piglet", "binder", "duck"]
 			f = t * 6 if anim == "windup" else ((e.walk / TAU * 12 if e.moving else 0.0) if walker else t * (22.0 if e.charging else 10.0))
-			if e.flying: fy = 22 + sin(t * 4 + e.seed) * 5
-			if e.fuse > 0: base_s *= 1 + (1 - e.fuse / 0.85) * 0.3
 		_frame(s, e.type, anim, f, base_s * CS, screen_flip(e.face))
 		_place(s, e.x + (randf_range(-1.5, 1.5) if e.windup else 0.0), e.y, fy + e.z)
-		var a := 1.0
-		if e.state == "spawn": a = clampf(1 - e.st / 0.7, 0, 1)
-		var fl: bool = e.flash > 0 or (e.fuse > 0 and sin(t * 40) > 0)
-		s.modulate = Color(Color(4, 4, 4) if fl else Color.WHITE, a)
+		var al := 1.0
+		if e.state == "spawn": al = clampf(1 - e.st / 0.7, 0, 1)
+		s.modulate = Color(Color(4, 4, 4) if fl else Color.WHITE, al)
 	# boss
 	var b = G.boss
 	if b != null:
 		var key: String = "boss_" + b.id
-		if SPR.has(key):
-			var s := _sprite(b.get_instance_id(), key)
+		var bid: int = b.get_instance_id()
+		var a := _actor(bid, key)
+		if a != null and not a.dying:
+			var jit := randf_range(-1.5, 1.5) / K if b.windup else 0.0
+			if b.id == "giostra":
+				a.play("spin", 0.0)
+				a.tick(dt, Vector3(b.x / K + jit, b.z / K, b.y / K), b.spin, b.r / 70.0 * CS, 1000.0)
+				for i in b.kids.size():
+					var kd = b.kids[i]
+					if not kd.alive: continue
+					var ka := _actor(bid + 100 + i, "cavallino")
+					if ka == null: continue
+					var ang: float = b.spin + i * TAU / b.kids.size()
+					ka.play("move", 1.4)
+					ka.tick(dt, Vector3((b.x + cos(ang) * b.r * 0.68) / K, (8 + sin(t * 5 + ang) * 5) / K, (b.y + sin(ang) * b.r * 0.68) / K), ang + PI / 2, 0.9 * CS, 30.0)
+					ka.set_flash(kd.hurt > 0 or b.flash > 0)
+			elif b.id == "polpo":
+				a.play("windup" if b.windup else "idle", 1.0 if b.windup else 7.0 / 6.0)
+				a.tick(dt, Vector3(b.x / K + jit, b.z / K, b.y / K), PI / 4, b.r / 52.0 * CS, 4.0)
+			else:
+				if b.windup: a.play("windup", 1.0, 0.08)
+				elif b.moving: a.play("walk", maxf(0.3, _step_speed(a, b.walk, 8.0, dt)))
+				else: a.play("idle", 5.0 / 6.0)
+				a.tick(dt, Vector3(b.x / K + jit, b.z / K, b.y / K), b.face, b.r / 34.0 * CS)
+			if b.flash > 0 and not a.flashing: a.kick(Vector2(b.kx, b.ky), 1.5)
+			a.set_flash(b.flash > 0)
+			if b.dead: a.die(room_root, Vector2(b.kx, b.ky) + Vector2(cos(b.face + PI), sin(b.face + PI)) * 200.0)
+		elif a == null and SPR.has(key):
+			var s := _sprite(bid, key)
 			if b.id == "giostra":
 				var P6 := TAU / 6
 				_frame(s, key, "spin", fposmod(b.spin, P6) / P6 * 6, b.r / 70.0 * CS, false)
-				for i in b.kids.size():
-					var kd = b.kids[i]
-					var ks := _sprite(b.get_instance_id() + 100 + i, "cavallino")
-					if kd.alive and SPR.has("cavallino"):
-						var a: float = b.spin + i * TAU / b.kids.size()
-						_frame(ks, "cavallino", "move", 0, 0.9 * CS, sin(a) > 0)
-						_place(ks, b.x + cos(a) * b.r * 0.68, b.y + sin(a) * b.r * 0.68, 8 + sin(t * 5 + a) * 5)
-						ks.modulate = Color(4, 4, 4) if kd.hurt > 0 or b.flash > 0 else Color.WHITE
-					else: ks.visible = false
 			elif b.id == "polpo":
 				_frame(s, key, "windup" if b.windup else "idle", t * (6 if b.windup else 7), b.r / 52.0 * CS, false)
 			else:
@@ -571,10 +860,27 @@ func _sync_entities() -> void:
 				_frame(s, key, anim, f, b.r / 34.0 * CS, screen_flip(b.face))
 			_place(s, b.x + (randf_range(-1.5, 1.5) if b.windup else 0.0), b.y, b.z)
 			s.modulate = Color(Color(4, 4, 4) if b.flash > 0 else Color.WHITE, 0.6 if b.dead else 1.0)
+	# pulizia: chi sparisce durante la stanza crolla (nemici) o va in pezzi (oggetti)
 	for id in sprites.keys():
 		if not seen.has(id):
 			sprites[id].queue_free(); sprites.erase(id)
 		else: sprites[id].visible = true
+	for id in actors.keys():
+		if seen_a.has(id): continue
+		var a: Actor3D = actors[id]
+		actors.erase(id)
+		if not is_instance_valid(a) or a.dying: continue
+		if a.get_meta("mortal", false): a.die(room_root, a.get_meta("kb", Vector2.ZERO))
+		else: a.queue_free()
+	for id in props3d.keys():
+		if seen_p.has(id): continue
+		var n: Node3D = props3d[id]
+		props3d.erase(id)
+		if is_instance_valid(n): _shatter(n, Vector2(n.position.x * K, n.position.z * K + 1))
+	for id in weapons.keys():
+		if seen_w.has(id):
+			weapons[id].visible = true; continue
+		weapons[id].queue_free(); weapons.erase(id)
 
 func _sync_lights() -> void:
 	var R: Dictionary = G.room
@@ -582,8 +888,10 @@ func _sync_lights() -> void:
 	var L: Array = R.lights
 	while light_pool.size() < L.size():
 		var ol := OmniLight3D.new()
-		ol.shadow_enabled = false
-		ol.omni_attenuation = 1.4
+		ol.shadow_enabled = true
+		ol.shadow_blur = 1.5
+		ol.shadow_bias = 0.06
+		ol.omni_attenuation = 1.6
 		add_child(ol)
 		light_pool.append(ol)
 	for i in light_pool.size():
@@ -595,14 +903,21 @@ func _sync_lights() -> void:
 		var pr = l.get("prop")
 		var pos: Vector3
 		if pr != null:
-			var hh := 3.0 if pr.type == "lamp" else (3.2 if pr.type == "gazebo" else 1.9)
+			var hh := 3.55 if pr.type == "lamp" else (3.6 if pr.type == "gazebo" else 2.1)
 			pos = Vector3(pr.x / K, hh, pr.y / K)
+		elif l.has("dur"): pos = Vector3(l.x / K, 1.3, (l.y + 40) / K)
 		else: pos = Vector3(l.x / K, 3.0 if l.get("flash", false) else 3.6, (l.y + 60) / K)
 		ol.position = pos
 		var fl := 1.0 + (sin(t * 13 + l.x) * 0.08 + sin(t * 29 + l.y) * 0.05 if l.get("flicker", false) else 0.0)
 		ol.light_color = U.col(l.color)
 		ol.omni_range = l.r / K * 1.15 * fl
-		ol.light_energy = (5.0 if l.get("flash", false) else 2.4) * fl
+		var fk := 1.0
+		if l.has("dur"):
+			fk = clampf(1.0 - (G.time - l.born) / maxf(0.01, l.dur), 0.0, 1.0)
+			fk = fk * fk * l.get("k", 1.0) * 1.8
+		ol.light_energy = (2.6 * fk if l.get("flash", false) else 2.4) * fl
+		ol.light_volumetric_fog_energy = 0.3 if l.get("flash", false) else 1.0
+		ol.shadow_enabled = not l.has("dur")   # i lampi brevi non fanno ombra: costano e non si vedrebbero
 	while player_lights.size() < G.players.size():
 		var pl := OmniLight3D.new()
 		pl.omni_attenuation = 1.2
@@ -628,6 +943,7 @@ func _sync_doors() -> void:
 	if door_root: door_root.queue_free()
 	door_root = Node3D.new()
 	room_root.add_child(door_root)
+	door_root.position.z = 0.25   # davanti alla facciata 3D
 	var zid: String = "villa" if R.kind == "hub" else R.zone.id
 	if zid == "villa": return
 	var acc: Color = U.col(R.zone.accent) if G.roomCleared else Color("#3a3a44")
@@ -698,7 +1014,7 @@ func _draw_ground() -> void:
 		var c: Vector2 = G._center(o)
 		var rr: float = (minf(o.w, o.h) * 0.55) if o.shape == "rect" else o.r * 1.1
 		if o.type in ["lamp", "umbrella", "fontanella", "cuccagna"]: rr = 14
-		pen.ell(c.x, c.y + 4, maxf(rr, 10) * (1.3 if o.shape == "rect" else 1.0), maxf(rr, 10) * 0.8, Color(0, 0, 0, 0.35))
+		if not Models.has(G.prop_key(o)): pen.ell(c.x, c.y + 4, maxf(rr, 10) * (1.3 if o.shape == "rect" else 1.0), maxf(rr, 10) * 0.8, Color(0, 0, 0, 0.35))
 		if o.has("fuse"):
 			var k: float = 1 - o.fuse / o.fuseMax
 			var rad: float = G.barrel_rad(o)
@@ -835,7 +1151,7 @@ func _draw_over_norm() -> void:
 	for p in G.projs:
 		if p.kind in ["mixer", "cartp", "wheelp", "axe", "curd", "tortello", "brick", "can", "bottle", "paper", "letter", "fish", "stone", "tomato", "coupon", "stamp", "word", "candy", "cotechino", "bolt", "nail"]: _draw_proj(pen, p, false)
 	for p in G.players:
-		if not p.down: _draw_weapon(pen, p)
+		if not p.down and not actors.has(p.get_instance_id()): _draw_weapon(pen, p)
 	for f in G.superFx:
 		if not f.get("ground", false) and not f.get("add", false):
 			pen.base = base_xf; pen.reset(); f.draw.call(pen, f)
@@ -880,8 +1196,9 @@ func _draw_over_add() -> void:
 				var o: Vector2 = p.orb_pos(i)
 				var sp := proj(o.x, o.y + 20, 20)
 				pen.glow(sp.x, sp.y, 16 * pxs, Color(1, 0.94, 0.47, 0.9)); pen.circ(sp.x, sp.y, 4 * pxs, "#fff6b0")
-		var lp := proj(p.x + (-6 if screen_flip(p.aim) else 6), p.y, 57 * p.r / 16.0)
-		pen.glow(lp.x, lp.y, 10 * pxs, U.col(p.lensHex, 0.3))
+		if not actors.has(p.get_instance_id()):
+			var lp := proj(p.x + (-6 if screen_flip(p.aim) else 6), p.y, 57 * p.r / 16.0)
+			pen.glow(lp.x, lp.y, 10 * pxs, U.col(p.lensHex, 0.3))
 		if p.chg != null:
 			var k2: float = p.charge_k()
 			var full: bool = p.chg.get("full", false)
@@ -889,7 +1206,7 @@ func _draw_over_add() -> void:
 			var cp := proj(p.x, p.y, 30)
 			pen.glow(cp.x, cp.y, 70 * pxs, U.col(p.charge_color(), pulse))
 	for e in G.enemies:
-		if e.look != null and e.look.get("kind", "") == "zombie" and e.state != "spawn":
+		if e.look != null and e.look.get("kind", "") == "zombie" and e.state != "spawn" and not actors.has(e.get_instance_id()):
 			var s: float = (e.r / 18.0) * (1.05 if e.look.get("big", false) else 1.0)
 			var dir := -1.0 if screen_flip(e.face) else 1.0
 			var ep := proj(e.x, e.y, 49 * s * G.CHAR_SCALE)

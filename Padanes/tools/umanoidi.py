@@ -540,7 +540,7 @@ def clear():
     COLL = bpy.data.collections.new('Personaggio'); bpy.context.scene.collection.children.link(COLL)
 
 
-def run(keys, preview=False):
+def run(keys, preview=False, glb=False):
     done = {}
     co = None
     for key in keys:
@@ -548,6 +548,12 @@ def run(keys, preview=False):
         clear(); ROD[0] = False
         co = stage()
         build(spec)
+        if glb:
+            import glb_export as GX
+            GX.bake_anims(list(PIV.values()), spec['anims'], lambda a, i, n: pose(a, i, n))
+            reset()
+            done[key] = GX.export(key, COLL, spec['anims'], {'kind': spec['kind']})
+            continue
         orth = spec.get('ortho', ORTHO); px = round(PX * orth / ORTHO)
         co.data.ortho_scale = orth; bpy.context.scene.render.resolution_x = bpy.context.scene.render.resolution_y = px
         scn = bpy.context.scene
@@ -574,10 +580,14 @@ def run(keys, preview=False):
         os.makedirs(os.path.join(OUT, key), exist_ok=True)
         with open(os.path.join(OUT, key, 'meta.json'), 'w') as f:
             json.dump(done[key], f)
+    if glb:
+        import glb_export as GX
+        GX.write_index()
+        return {'ok': True, 'glb': done}
     return {'ok': True, 'done': {k: v['tris'] for k, v in done.items()}}
 
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(SPECS)
-    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv, glb='--glb' in argv)))

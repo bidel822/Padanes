@@ -785,7 +785,7 @@ def frame(scn, co, objs):
     return rx, ry
 
 
-def run(keys, preview=False):
+def run(keys, preview=False, glb=False):
     out = {}
     for t in keys:
         fn, variants = BUILDERS[t]
@@ -794,6 +794,16 @@ def run(keys, preview=False):
             co = U.stage()
             pivot('Radice')
             layers = fn(v) or {vkey(t, v): None}
+            if glb:
+                import glb_export as GX
+                base = next(k for k in layers if not k.endswith('_top'))
+                top = [p for k, ps in layers.items() if k.endswith('_top') for p in (ps or [])]
+                n = ANIM.get(t, 0)
+                anims = {'idle': n} if n else None
+                if anims:
+                    GX.bake_anims(list(U.PIV.values()), anims, lambda a, i, n: swing_pose(i, n))
+                out[base] = GX.export(base, U.COLL, anims, {'kind': 'prop', 'top': top})
+                continue
             scn = bpy.context.scene
             allobjs = [o for o in U.COLL.objects]
             for key, pref in layers.items():
@@ -819,10 +829,13 @@ def run(keys, preview=False):
                     meta = {'feet': [round(feet.x * rx, 1), round((1 - feet.y) * ry, 1)], 'ppm': round(PPM, 2), 'anims': {'idle': n}}
                     json.dump(meta, open(os.path.join(U.OUT, key, 'meta.json'), 'w'))
                 out[key] = [rx, ry]
+    if glb:
+        import glb_export as GX
+        GX.write_index()
     return {'ok': True, 'sizes': out}
 
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(BUILDERS)
-    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv, glb='--glb' in argv)))

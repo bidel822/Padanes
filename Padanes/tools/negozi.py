@@ -159,4 +159,4 @@ if __name__ == '__main__':
     vs = [a for a in argv if not a.startswith('--')]
     if vs:
         PR.BUILDERS['negozio'] = (m_negozio, vs)
-    print('@@JSON@@' + json.dumps(PR.run(['negozio'], preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(PR.run(['negozio'], preview='--preview' in argv, glb='--glb' in argv)))

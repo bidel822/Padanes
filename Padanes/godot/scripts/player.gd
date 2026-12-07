@@ -393,6 +393,7 @@ func fire() -> void:
 	FX.burst(x + cos(aim) * 30, y - 22 + sin(aim) * 30, 5, w.color, 260, 0.18, 3, {ang = aim, spread = 0.4, type = "spark"})
 	var big: bool = w.id == "doppietta" or w.id == "cotechini"
 	FXS.play("muzzle_big" if big else "muzzle", x + cos(aim) * 28, y + sin(aim) * 28, {ang = aim, oy = 22, scale = 0.75 if big else 0.55, speed = 1.6 if big else 2.2})
+	G.light_pulse(x + cos(aim) * 28, y + sin(aim) * 28 + 20, "#ffd890", 160.0 if big else 110.0, 0.06, 1.4 if big else 0.9)
 	var kb := 260.0 if w.id == "doppietta" else 30.0
 	vx -= cos(aim) * kb; vy -= sin(aim) * kb
 	Sfx.play(w.snd)

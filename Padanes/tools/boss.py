@@ -497,7 +497,7 @@ def aim(co, ortho, z):
     co.data.ortho_scale = ortho
 
 
-def run(keys, preview=False):
+def run(keys, preview=False, glb=False):
     out = {}
     for key in keys:
         kind, fn = BOSSES[key]
@@ -521,6 +521,12 @@ def run(keys, preview=False):
                 polpo_pose(anim, i, n)
             bpy.context.view_layer.update()
         sk = 'boss_' + key
+        if glb:
+            import glb_export as GX
+            GX.bake_anims(list(U.PIV.values()), anims, lambda a, i, n: do_pose(a, i, n))
+            do_pose(next(iter(anims)), 0, 8)
+            out[key] = GX.export(sk, U.COLL, anims, {'kind': 'boss', 'bk': kind})
+            continue
         if preview:
             do_pose('walk' if kind in ('h', 'f') else next(iter(anims)), 1, 8)
             r = scn.render
@@ -539,10 +545,13 @@ def run(keys, preview=False):
             meta = {'feet': [round(feet.x * px, 1), round((1 - feet.y) * px, 1)], 'ppm': round(px / ortho, 2), 'anims': anims}
             json.dump(meta, open(os.path.join(U.OUT, sk, 'meta.json'), 'w'))
         out[key] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in U.COLL.objects if o.type == 'MESH')
+    if glb:
+        import glb_export as GX
+        GX.write_index()
     return {'ok': True, 'tris': out}
 
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(BOSSES)
-    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv, glb='--glb' in argv)))

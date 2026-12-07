@@ -1,0 +1,166 @@
+class_name Actor3D
+extends Node3D
+# ============================================================
+#  Un personaggio/nemico/boss 3D: modello di Blender con le sue animazioni cotte,
+#  più una piccola fisica secondaria a molla (inclinazione per inerzia, sobbalzo ai colpi,
+#  schiacciamento) e il crollo con corpo rigido quando muore.
+# ============================================================
+
+const LEAN_MAX := 0.42
+static var FLASH: StandardMaterial3D
+
+var key := ""
+var model: Node3D
+var ap: AnimationPlayer
+var meshes: Array = []
+var anim := ""
+var yaw := 0.0
+var tilt := Vector2.ZERO       # inclinazione (verso cui pende la testa) in metri sul piano
+var tilt_v := Vector2.ZERO
+var sq := 0.0                  # schiacciamento verticale (+ = basso e largo)
+var sq_v := 0.0
+var last := Vector3.INF
+var vel := Vector3.ZERO
+var flashing := false
+var alpha := 1.0
+var base_scale := 1.0
+var dying := false
+
+static func flash_mat() -> StandardMaterial3D:
+	if FLASH == null:
+		FLASH = StandardMaterial3D.new()
+		FLASH.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		FLASH.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		FLASH.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		FLASH.albedo_color = Color(1, 0.92, 0.85, 0.85)
+		FLASH.grow = true
+		FLASH.grow_amount = 0.004
+	return FLASH
+
+func setup(k: String) -> bool:
+	key = k
+	model = Models.instance(k)
+	if model == null: return false
+	add_child(model)
+	var aps := model.find_children("*", "AnimationPlayer", true, false)
+	if aps.size() > 0:
+		ap = aps[0]
+		ap.playback_default_blend_time = 0.12
+	meshes = model.find_children("*", "MeshInstance3D", true, false)
+	for m in meshes:
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return true
+
+func has_anim(n: String) -> bool:
+	return ap != null and ap.has_animation(n)
+
+# speed: giri al secondo dell'animazione (1 = la velocità con cui è stata cotta)
+func play(n: String, speed := 1.0, blend := 0.14) -> void:
+	if ap == null: return
+	if not ap.has_animation(n):
+		var l := ap.get_animation_list()
+		if l.is_empty(): return
+		n = l[0]
+	if anim != n:
+		ap.play(n, blend)
+		anim = n
+	ap.speed_scale = speed
+
+# fase 0..1 di un ciclo (per i passi legati alla distanza percorsa)
+func play_phase(n: String, phase: float) -> void:
+	play(n, 0.0)
+	if ap == null or not ap.has_animation(anim): return
+	var L := ap.get_animation(anim).length
+	ap.seek(fposmod(phase, 1.0) * L, true)
+
+func anim_len(n: String) -> float:
+	if ap == null or not ap.has_animation(n): return 1.0
+	return ap.get_animation(n).length
+
+func kick(dir: Vector2, strength: float) -> void:
+	tilt_v += dir.normalized() * strength
+	sq_v += strength * 0.6
+
+# pos: piedi nel mondo 3D; face: angolo di gioco verso cui guarda; s: scala
+func tick(dt: float, pos: Vector3, face: float, s: float, turn_rate := 14.0) -> void:
+	if dt <= 0.0: return
+	base_scale = s
+	if last != Vector3.INF and pos.distance_to(last) < 3.0:
+		var v := (pos - last) / dt
+		var acc := (v - vel) / dt
+		vel = vel.lerp(v, minf(1.0, dt * 20.0))
+		# la parte alta resta indietro quando acceleri e va avanti quando freni; un po' di piega nella corsa
+		var target := Vector2(vel.x, vel.z) * 0.018 - Vector2(acc.x, acc.z) * 0.0016
+		if target.length() > LEAN_MAX: target = target.normalized() * LEAN_MAX
+		tilt_v += (target - tilt) * 90.0 * dt
+	else:
+		vel = Vector3.ZERO
+	tilt_v += -tilt * 60.0 * dt
+	tilt_v *= exp(-9.0 * dt)
+	tilt += tilt_v * dt
+	if tilt.length() > LEAN_MAX: tilt = tilt.normalized() * LEAN_MAX
+	sq_v += -sq * 260.0 * dt
+	sq_v *= exp(-14.0 * dt)
+	sq = clampf(sq + sq_v * dt, -0.25, 0.3)
+	last = pos
+	position = pos
+	yaw = lerp_angle(yaw, -face, minf(1.0, dt * turn_rate))
+	var b := Basis(Vector3.UP, yaw)
+	var tl := tilt.length()
+	if tl > 0.0005:
+		b = Basis(Vector3(tilt.y, 0, -tilt.x) / tl, tl) * b
+	basis = b.scaled(Vector3(s * (1 + sq * 0.5), s * (1 - sq), s * (1 + sq * 0.5)))
+
+func set_flash(on: bool) -> void:
+	if on == flashing: return
+	flashing = on
+	for m in meshes: (m as MeshInstance3D).material_overlay = flash_mat() if on else null
+
+func set_alpha(a: float) -> void:
+	a = clampf(a, 0.0, 1.0)
+	if absf(a - alpha) < 0.01: return
+	alpha = a
+	for m in meshes: (m as MeshInstance3D).transparency = 1.0 - a
+
+# ------------------------------------------------------------ morte: corpo rigido che crolla
+func die(world: Node3D, impulse: Vector2) -> void:
+	if dying: return
+	dying = true
+	set_flash(false)
+	if ap: ap.speed_scale = 0.0
+	var h := 1.7 * base_scale
+	var body := RigidBody3D.new()
+	body.mass = 60.0 * base_scale
+	body.collision_layer = 2
+	body.collision_mask = 1
+	body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	body.center_of_mass = Vector3(0, h * 0.45, 0)
+	body.angular_damp = 1.2
+	body.linear_damp = 0.4
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.55, h, 0.4) * Vector3(maxf(base_scale, 0.6), 1, maxf(base_scale, 0.6))
+	cs.shape = box
+	cs.position = Vector3(0, h / 2, 0)
+	body.add_child(cs)
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.15; pm.friction = 0.9
+	body.physics_material_override = pm
+	world.add_child(body)
+	body.global_transform = Transform3D(Basis(Vector3.UP, yaw), global_position)
+	var keep := basis.get_scale()
+	get_parent().remove_child(self)
+	body.add_child(self)
+	transform = Transform3D(Basis.IDENTITY.scaled(keep), Vector3.ZERO)
+	var dir := impulse
+	if dir.length() < 1.0: dir = Vector2(randf_range(-1, 1), randf_range(-1, 1))
+	var push := dir.normalized() * clampf(dir.length() / U.K * 0.35, 1.5, 6.0)
+	body.apply_central_impulse(Vector3(push.x, randf_range(1.5, 3.0), push.y) * body.mass)
+	# coppia che lo ribalta all'indietro rispetto al colpo
+	var axis := Vector3(push.y, 0, -push.x).normalized()
+	body.apply_torque_impulse(axis * body.mass * h * randf_range(1.2, 2.0) + Vector3.UP * randf_range(-3, 3))
+	var tw := body.create_tween()
+	tw.tween_interval(2.6)
+	tw.tween_callback(func(): body.freeze = true)
+	tw.tween_property(body, "position:y", body.position.y - 1.2 * h, 1.6).set_ease(Tween.EASE_IN)
+	tw.tween_callback(body.queue_free)

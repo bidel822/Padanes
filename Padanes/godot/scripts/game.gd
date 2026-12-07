@@ -182,6 +182,12 @@ func build_room(kind: String, zi: int, ri: int) -> Dictionary:
 			if type == "tree": o.canopy = randf_range(60, 85)
 		if type == "car":
 			o.color = U.pick(CAR_COLS); o.burnt = randf() < 0.4
+		# collisione grande quanto il modello 3D: niente personaggi dentro le fiancate di autobus e chioschi
+		if P.shape == "rect" and not o.isFloor and not extra.has("h"):
+			var fp := Models.footprint(prop_key(o))
+			if fp.y > o.h * 1.15:
+				var cy: float = o.y + o.h / 2
+				o.h = minf(fp.y, o.h * 2.4); o.y = cy - o.h / 2
 		R.props.append(o); R.obstacles.append(o)
 		if o.light:
 			var lc: String = "#ffa040" if type == "torch" else (zone.light if zone != null else "#ffd28a")
@@ -760,6 +766,18 @@ func explode_barrel(o: Dictionary) -> void:
 	FX.shock(x, y - 20, rad * 6, 1.3, 0.6); FX.kick(20); FX.stop(0.05); FX.flash = 0.22; FX.flashColor = "#ffa040"
 	Sfx.play("barrel")
 
+# lampo di luce vera nella scena 3D (colpi forti, uccisioni, spari): dura dur secondi
+func light_pulse(x: float, y: float, color: String, r: float, dur: float, k := 1.0) -> void:
+	if room == null: return
+	var R = room
+	var n := 0
+	for l in R.lights:
+		if l.get("flash", false): n += 1
+	if n >= 6: return
+	var L := {x = x, y = y - 40, r = r, color = color, flash = true, k = k, born = time, dur = dur}
+	R.lights.append(L)
+	later(dur, func(): R.lights.erase(L))
+
 func _add_decal(d: Dictionary) -> void:
 	decals.append(d)
 	if decals.size() > 60: decals.pop_front()
@@ -878,6 +896,7 @@ func damage_enemy(e, dmg: float, src, o := {}) -> void:
 	FX.burst(e.x, e.y - 25, 5, "#fff6c0", 340, 0.18, 2, {ang = ang, spread = 0.6, type = "spark"})
 	if not o.get("chained", false): FXS.play("crit" if crit else "hit", e.x - cos(ang) * e.r * 0.6, e.y - sin(ang) * e.r * 0.6, {ang = ang, oy = 45 if e.isBoss else 25, scale = 0.95 if crit else (0.9 if o.get("fin", false) else 0.7), speed = 1.3})
 	Sfx.play("crit" if crit else "hit")
+	if crit or o.get("fin", false) or o.get("charged", false): light_pulse(e.x, e.y, "#fff0c8", 200.0, 0.09, 1.2)
 	if o.get("charged", false): FXS.play("impact", e.x, e.y, {ang = ang, oy = 45 if e.isBoss else 25, scale = 1.1, speed = 1.3, add = true})
 	if o.get("melee", false):
 		FX.stop(0.075 if o.get("fin", false) else 0.035); FX.kick(7 if o.get("fin", false) else 3)
@@ -917,6 +936,7 @@ func kill_enemy(e, src, exploded := false) -> void:
 	FX.burst(e.x, e.y - 20, 6, "#9fff6a", 120, 0.9, 16, {type = "smoke", add = false})
 	_add_decal({x = e.x + randf_range(-6, 6), y = e.y + randf_range(-4, 4), r = randf_range(14, 26), a = randf_range(0, TAU)})
 	Sfx.play("die")
+	light_pulse(e.x, e.y, "#9fff6a", 220.0, 0.14, 0.9)
 	FXS.play("splash" if room != null and room.zone != null and room.zone.id == "piscina" else "acid", e.x, e.y + 4, {add = false, scale = clampf(e.r / 26, 0.6, 1.4), speed = 1.4})
 	if run != null: run.kills += 1
 	if not exploded:

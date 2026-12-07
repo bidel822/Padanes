@@ -304,8 +304,19 @@ def frame(scn, co):
     return rx, ry
 
 
-def run(keys):
+def run(keys, glb=False):
     out = {}
+    if glb:
+        import glb_export as GX
+        for k in keys:
+            U.clear(); U.stage()
+            root = pivot('Radice')
+            root.scale = (1 / 35, 1 / 35, 1 / 35)
+            BUILD[k](0) if ANIM.get(k, 1) > 1 else BUILD[k]()
+            bpy.context.view_layer.update()
+            out['w_' + k] = GX.export('w_' + k, U.COLL, None, {'kind': 'weapon'})
+        GX.write_index()
+        return {'ok': True, 'glb': out}
     for k in keys:
         n = ANIM.get(k, 1)
         for i in range(n):
@@ -338,4 +349,4 @@ def run(keys):
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(BUILD)
-    print('@@JSON@@' + json.dumps(run(keys)))
+    print('@@JSON@@' + json.dumps(run(keys, glb='--glb' in argv)))

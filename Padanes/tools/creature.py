@@ -351,7 +351,7 @@ def pose(style, anim, i, n):
             R(f'Spalla{side}', x=d(6 * k), y=d(-70)); R(f'Gomito{side}', y=d(-10))
 
 
-def run(keys, preview=False):
+def run(keys, preview=False, glb=False):
     out = {}
     for key in keys:
         fn, style = BUILDERS[key]
@@ -363,6 +363,12 @@ def run(keys, preview=False):
             for ob in list(U.COLL.objects):
                 bpy.data.objects.remove(ob)
         fn()
+        if glb:
+            import glb_export as GX
+            GX.bake_anims(list(U.PIV.values()), ANIMS, lambda a, i, n: pose(style, a, i, n))
+            pose(style, 'move', 0, 8)
+            out[key] = GX.export(key, U.COLL, ANIMS, {'kind': 'creature', 'style': style})
+            continue
         scn = bpy.context.scene
         if preview:
             pose(style, 'move', 1, 8)
@@ -382,10 +388,13 @@ def run(keys, preview=False):
             meta = {'feet': [round(feet.x * U.PX, 1), round((1 - feet.y) * U.PX, 1)], 'ppm': round(U.PX / U.ORTHO, 2), 'anims': ANIMS}
             json.dump(meta, open(os.path.join(U.OUT, key, 'meta.json'), 'w'))
         out[key] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in U.COLL.objects if o.type == 'MESH')
+    if glb:
+        import glb_export as GX
+        GX.write_index()
     return {'ok': True, 'tris': out}
 
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(BUILDERS)
-    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv, glb='--glb' in argv)))

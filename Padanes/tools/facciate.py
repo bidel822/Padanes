@@ -335,7 +335,7 @@ def camera(co, scn):
     scn.render.resolution_y = round((V1 - V0) * S)
 
 
-def run(keys, preview=False):
+def run(keys, preview=False, glb=False):
     out = {}
     os.makedirs(TMP, exist_ok=True); os.makedirs(DST, exist_ok=True)
     for key in keys:
@@ -343,6 +343,10 @@ def run(keys, preview=False):
         co = U.stage()
         pivot('Radice')
         ZONES[key]()
+        if glb:
+            import glb_export as GX
+            out[key] = GX.export('f_' + key, U.COLL, None, {'kind': 'facade'})
+            continue
         scn = bpy.context.scene
         camera(co, scn)
         for l in [o for o in scn.objects if o.type == 'LIGHT']:
@@ -351,10 +355,13 @@ def run(keys, preview=False):
         scn.render.filepath = os.path.join(TMP, key + '.png')
         bpy.ops.render.render(write_still=True)
         out[key] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in U.COLL.objects if o.type == 'MESH')
+    if glb:
+        import glb_export as GX
+        GX.write_index()
     return {'ok': True, 'tris': out}
 
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     keys = [a for a in argv if not a.startswith('--')] or list(ZONES)
-    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(run(keys, preview='--preview' in argv, glb='--glb' in argv)))

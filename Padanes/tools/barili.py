@@ -112,4 +112,4 @@ if __name__ == '__main__':
     vs = [a for a in argv if not a.startswith('--')]
     if vs:
         PR.BUILDERS['barile'] = (m_barile, vs)
-    print('@@JSON@@' + json.dumps(PR.run(['barile'], preview='--preview' in argv)))
+    print('@@JSON@@' + json.dumps(PR.run(['barile'], preview='--preview' in argv, glb='--glb' in argv)))

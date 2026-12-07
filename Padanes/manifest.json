@@ -1,0 +1,9 @@
+{
+  "name": "Padanes: L'Ultima Maschera",
+  "short_name": "Padanes",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07050c",
+  "theme_color": "#07050c"
+}

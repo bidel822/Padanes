@@ -1,0 +1,3 @@
+Effetti d'attacco generati con pixelfx (https://github.com/patch-gg/pixelfx), licenza MIT.
+Ricolorati per arma (badile arancione, forcone ciano, falce viola, Besi oro).
+Rigenerare: node tools/render.mjs <id> --sheet --no-actor --bg none --fps N --opts '{"palette":[...]}'

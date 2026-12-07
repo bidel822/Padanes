@@ -1,0 +1,40 @@
+config_version=5
+
+[application]
+
+config/name="Padanes: L'Ultima Maschera"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+U="*res://scripts/util.gd"
+D="*res://scripts/data.gd"
+Inp="*res://scripts/inp.gd"
+Sfx="*res://scripts/sfx.gd"
+Music="*res://scripts/music.gd"
+SPR="*res://scripts/spr.gd"
+FX="*res://scripts/fx.gd"
+FXS="*res://scripts/fxs.gd"
+Brains="*res://scripts/brains.gd"
+Supers="*res://scripts/super.gd"
+G="*res://scripts/game.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg")
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

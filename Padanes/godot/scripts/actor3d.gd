@@ -7,6 +7,7 @@ extends Node3D
 # ============================================================
 
 const LEAN_MAX := 0.42
+const CYCLIC := ["idle", "walk", "run", "move", "spin", "down"]
 static var FLASH: StandardMaterial3D
 
 var key := ""
@@ -25,6 +26,9 @@ var flashing := false
 var alpha := 1.0
 var base_scale := 1.0
 var dying := false
+var joints := {}               # nome del perno -> Node3D (Spalla, Gomito, Mano, Schiena...)
+var over := {}                 # pose sovrapposte all'animazione per questo fotogramma: nome -> [Quaternion, peso, additiva]
+var held := {}                 # "D"/"S" -> arma impugnata
 
 static func flash_mat() -> StandardMaterial3D:
 	if FLASH == null:
@@ -46,6 +50,12 @@ func setup(k: String) -> bool:
 	if aps.size() > 0:
 		ap = aps[0]
 		ap.playback_default_blend_time = 0.12
+		# l'animazione avanza in tick(): così le pose delle braccia (armi) si applicano sopra
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for n in ap.get_animation_list():
+			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR if String(n) in CYCLIC else Animation.LOOP_NONE
+	for j in model.find_children("*", "Node3D", true, false):
+		if not (j is MeshInstance3D) and not joints.has(String(j.name)): joints[String(j.name)] = j
 	meshes = model.find_children("*", "MeshInstance3D", true, false)
 	for m in meshes:
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -66,6 +76,11 @@ func play(n: String, speed := 1.0, blend := 0.14) -> void:
 		anim = n
 	ap.speed_scale = speed
 
+# riparte da capo (un colpo dopo l'altro)
+func restart(n: String, speed := 1.0) -> void:
+	if ap == null or not ap.has_animation(n): return
+	ap.play(n, 0.04); ap.seek(0.0, true); anim = n; ap.speed_scale = speed
+
 # fase 0..1 di un ciclo (per i passi legati alla distanza percorsa)
 func play_phase(n: String, phase: float) -> void:
 	play(n, 0.0)
@@ -77,12 +92,46 @@ func anim_len(n: String) -> float:
 	if ap == null or not ap.has_animation(n): return 1.0
 	return ap.get_animation(n).length
 
+# rotazione di un perno scritta come in Blender (gradi, Euler XYZ, z in alto, +x avanti)
+static func bq(x: float, y: float, z := 0.0) -> Quaternion:
+	return Quaternion(Basis(Vector3.UP, deg_to_rad(z)) * Basis(Vector3(0, 0, -1), deg_to_rad(y)) * Basis(Vector3.RIGHT, deg_to_rad(x)))
+
+func has_joint(n: String) -> bool: return joints.has(n)
+
+# posa per questo fotogramma (sostituisce l'animazione col peso w)
+func set_joint(n: String, x: float, y: float, z := 0.0, w := 1.0) -> void:
+	if joints.has(n): over[n] = [bq(x, y, z), w, false]
+
+# rotazione in più sopra l'animazione
+func add_joint(n: String, x: float, y: float, z := 0.0) -> void:
+	if joints.has(n): over[n] = [bq(x, y, z), 1.0, true]
+
+# arma nella mano "D" (destra) o "S" (sinistra): l'impugnatura (origine del modello) nel pugno
+func hold(side: String, w: Node3D, k := 1.0) -> void:
+	var hand: Node3D = joints.get("Mano" + side)
+	if hand == null or w == null: return
+	if w.get_parent() != hand:
+		if w.get_parent(): w.get_parent().remove_child(w)
+		hand.add_child(w)
+	w.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), Vector3(0.015, -0.05, 0))
+	held[side] = w
+
+func _apply_pose() -> void:
+	for n in over:
+		var j: Node3D = joints[n]
+		var o: Array = over[n]
+		if o[2]: j.quaternion = j.quaternion * (o[0] as Quaternion)
+		else: j.quaternion = j.quaternion.slerp(o[0], o[1])
+	over.clear()
+
 func kick(dir: Vector2, strength: float) -> void:
 	tilt_v += dir.normalized() * strength
 	sq_v += strength * 0.6
 
 # pos: piedi nel mondo 3D; face: angolo di gioco verso cui guarda; s: scala
 func tick(dt: float, pos: Vector3, face: float, s: float, turn_rate := 14.0) -> void:
+	if ap: ap.advance(maxf(dt, 0.0))
+	_apply_pose()
 	if dt <= 0.0: return
 	base_scale = s
 	if last != Vector3.INF and pos.distance_to(last) < 3.0:

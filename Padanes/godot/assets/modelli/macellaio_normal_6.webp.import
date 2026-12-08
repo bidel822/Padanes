@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ca1s5nqiapsp7"
+uid="uid://cxrvmry0t41jw"
 path="res://.godot/imported/macellaio_normal_6.webp-c9fff3f679608a8cdffb563fedae1d23.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "5111903c5346960eb2be8f1a76c3c4fe"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

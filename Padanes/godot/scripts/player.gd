@@ -21,6 +21,7 @@ var dashT := 0.0; var dashRe := 0.0; var inv := 0.0; var atkCd := 0.0; var range
 var swing = null; var slash: Array = []; var recoil := 0.0; var down := false; var ghost := false
 var reviveProg := 0.0; var afterT := 0.0; var ammoAcc := 0.0; var lastShot := -9.0; var denyT := -9.0; var clock := 0.0; var lunge := 0.0
 var revives := 0; var hurtFlash := 0.0; var dashBuffT := 0.0; var superE := 0.0; var sup = null; var holdM := 0.0; var holdR := 0.0
+var muz := Vector3(30, 0, 22)   # bocca dell'arma a distanza: avanti, di lato, quota (la aggiorna la vista 3D)
 var chg = null; var shieldT := 0.0; var orbA := 0.0; var orbHits := {}; var beatN := 0
 var dashDir := 0.0; var dashFade := 0.0; var _trail = null; var yank = null
 var sprite := ""
@@ -113,7 +114,7 @@ func update(dt: float, c: Dictionary) -> void:
 	dashBuffT = maxf(0, dashBuffT - dt)
 	if shieldInt > 0 and shieldT > 0:
 		shieldT -= dt
-		if shieldT <= 0: FX.ring(x, y - 20, 50, "#cfd8e0", 0.3, 4)
+		if shieldT <= 0: FX.ring_z(20, x, y, 50, "#cfd8e0", 0.3, 4)
 	if orbitN > 0 and G.combatAllowed:
 		orbA += dt * 3.2
 		for i in orbitN:
@@ -148,7 +149,9 @@ func update(dt: float, c: Dictionary) -> void:
 	if sup != null:
 		var S: Dictionary = Supers.get_def(sup.id)
 		S.update.call(self, dt, sup, c); sup.t += dt
-		if sup.t >= S.dur or not G.combatAllowed: sup = null
+		if sup.t >= S.dur or not G.combatAllowed:
+			if sup.t >= S.dur: Supers.finale(self, sup)
+			sup = null
 		x += vx * dt; y += vy * dt; moving = false
 		U.collide_circle_obstacles(self, G.room.obstacles); clamp_room()
 		_decay_slash(dt)
@@ -159,7 +162,7 @@ func update(dt: float, c: Dictionary) -> void:
 		dashT = 0.17; inv = maxf(inv, 0.26)
 		dashDir = atan2(iy, ix) if mm > 0.2 else aim
 		swing = null; chg = null; Sfx.play("dash")
-		FX.burst(x, y - 10, 10, "rgba(200,230,255,0.8)", 200, 0.35, 4, {type = "smoke", add = false})
+		FX.burst_z(10, x, y, 10, "rgba(200,230,255,0.8)", 200, 0.35, 4, {type = "smoke", add = false})
 		FXS.play("poof", x, y, {add = false, scale = 0.7, speed = 1.6, alpha = 0.85})
 		if whey > 0: G.add_hazard(Hazard.new({type = "circle", kind = "puddle", x = x, y = y, r = 70, delay = 0, dur = 2.5, tick = 0.5, dmg = whey * meleeMul, team = "player", color = "#f4ecc0", owner = self, knock = 0, slow = 0.4}))
 		if dashBomb > 0: G.add_hazard(Hazard.new({type = "circle", x = x, y = y, r = 75, delay = 0.05, dmg = dashBomb * meleeMul, team = "player", color = "#9fe8ff", owner = self}))
@@ -168,7 +171,7 @@ func update(dt: float, c: Dictionary) -> void:
 		dashT -= dt
 		if dashT <= 0:
 			dashFade = 0.16; _trail = null
-			FX.burst(x, y - 30, 10, lensHex, 180, 0.35, 3, {type = "spark"}); FX.ring(x, y - 25, 36, lensHex, 0.25, 3)
+			FX.burst_z(30, x, y, 10, lensHex, 180, 0.35, 3, {type = "spark"}); FX.ring_z(25, x, y, 36, lensHex, 0.25, 3)
 		vx = cos(dashDir) * 820; vy = sin(dashDir) * 820
 		afterT -= dt
 		if afterT <= 0:
@@ -217,7 +220,7 @@ func add_super(_dmg) -> void:
 	var m := melee
 	superE = minf(1, superE + 0.05 * clampf(m.cd / 0.36, 0.35, 1.4))
 	if superE >= 1:
-		Sfx.play("charged"); FX.text(x, y - 100, "SUPER PRONTA!", m.glow, 26, true); FX.ring(x, y - 24, 110, m.glow, 0.45, 8); FX.burst(x, y - 30, 24, m.glow, 380, 0.5, 4, {type = "spark"})
+		Sfx.play("charged"); FX.text(x, y - 100, "SUPER PRONTA!", m.glow, 26, true); FX.ring_z(24, x, y, 110, m.glow, 0.45, 8); FX.burst_z(30, x, y, 24, m.glow, 380, 0.5, 4, {type = "spark"})
 
 func charge_color() -> String: return ranged.color if chg != null and chg.kind == "ranged" else melee.glow
 
@@ -234,42 +237,143 @@ func update_charge(dt: float, held: bool) -> void:
 	var k := charge_k()
 	if randf() < dt * (14 + k * 40):
 		var a := randf_range(0, TAU); var d := randf_range(70, 130); var sp := randf_range(260, 360)
-		FX.add({x = x + cos(a) * d, y = y - 24 + sin(a) * d * 0.7, vx = -cos(a) * sp, vy = -sin(a) * sp * 0.7, life = d / sp, size = randf_range(2, 4), color = col, type = "spark", drag = 0.0})
+		FX.add({x = x + cos(a) * d, y = y + sin(a) * d * 0.7, z = 24, vx = -cos(a) * sp, vy = -sin(a) * sp * 0.7, life = d / sp, size = randf_range(2, 4), color = col, type = "spark", drag = 0.0})
 	ch.tick -= dt
 	if ch.tick <= 0 and not ch.full:
 		ch.tick = 0.45 - k * 0.25; Sfx.charge_tick(k)
 	if not ch.full and ch.t >= D.CHARGE_T:
 		ch.full = true; Sfx.play("charged")
-		FX.ring(x, y - 24, 90, col, 0.4, 6); FX.ring(x, y - 24, 60, "#ffffff", 0.25, 3)
-		FX.burst(x, y - 30, 22, col, 320, 0.45, 4, {type = "spark"})
+		FX.ring_z(24, x, y, 90, col, 0.4, 6); FX.ring_z(24, x, y, 60, "#ffffff", 0.25, 3)
+		FX.burst_z(30, x, y, 22, col, 320, 0.45, 4, {type = "spark"})
 		FX.text(x, y - 96, "CARICO!", col, 24, true)
 	if ch.full and randf() < dt * 20:
-		FX.add({x = x + randf_range(-18, 18), y = y - randf_range(5, 50), vy = randf_range(-140, -80), vx = randf_range(-20, 20), life = randf_range(0.3, 0.55), size = randf_range(2, 4), color = col, drag = 1.0})
+		FX.add({x = x + randf_range(-18, 18), y = y, z = randf_range(5, 50), vy = randf_range(-140, -80), vx = randf_range(-20, 20), life = randf_range(0.3, 0.55), size = randf_range(2, 4), color = col, drag = 1.0})
 
 func charge_k() -> float:
 	return clampf((chg.t - D.CHARGE_DELAY) / (D.CHARGE_T - D.CHARGE_DELAY), 0, 1) if chg != null else 0.0
 
+# ---------------------------------------------------------------- colpi caricati (uno per arma)
+func _cswing(style: String, arc: float, dur: float, range_: float, dmg: float, knock: float, dir := 1.0) -> void:
+	swing = {t = 0.0, dur = dur, fin = true, type = "thrust" if style == "thrust" else "arc", style = style, range = range_,
+		a0 = aim - arc / 2 * dir, a1 = aim + arc / 2 * dir, aim = aim, arc = arc, hit = {}, dmg = dmg, knock = knock, charged = true}
+
+func _phz(o: Dictionary) -> void:
+	o.team = "player"; o.owner = self
+	if not o.has("delay"): o.delay = 0.0
+	G.add_hazard(Hazard.new(o))
+
+func _charged_fx(col: String, big := 1.0) -> void:
+	FX.kick(12 * big); FX.stop(0.06); FX.flash = 0.13; FX.flashColor = col
+	Sfx.play("chargeblast")
+
+func _charged_name(id: String, col: String) -> void:
+	if D.CHARGED.has(id): FX.text(x, y - 100, D.CHARGED[id][0], col, 22, true)
+
 func charged_swing() -> void:
 	var m := melee
-	var thrust: bool = m.type == "thrust"
 	var col: String = m.glow
-	var range_: float = m.range * (2.4 if thrust else 1.75)
 	var dmg: float = m.dmg * m.finMul * 3 * meleeMul * take_dash_buff() * on_beat()
-	var arc := 0.0 if thrust else TAU
-	var dir := -1.0 if cos(aim) < 0 else 1.0
-	swing = {t = 0.0, dur = 0.26 if thrust else 0.38, fin = true, type = m.type, range = range_, a0 = aim - arc / 2 * dir, a1 = aim + arc / 2 * dir, aim = aim, arc = arc, hit = {}, dmg = dmg, knock = m.knock * 2.6, charged = true}
-	if thrust: lunge = 0.2
+	var rg: float = m.range
+	var me := self
+	var fw := Vector2(cos(aim), sin(aim))
 	atkCd = m.cd * 2 / atkSpd; comboT = 0
-	G.add_hazard(Hazard.new({type = "ring", x = x, y = y, spd = 1000, maxR = range_ * 2, w = 50, delay = 0.06, dmg = dmg * 0.45, team = "player", color = col, owner = self, knock = 520}))
-	FX.shock(x, y - 20, range_ * 6, 1.1, 0.5); FX.kick(16); FX.stop(0.06); FX.flash = 0.15; FX.flashColor = col
-	FX.ring(x, y - 10, range_ * 1.9, col, 0.45, 10); FX.ring(x, y - 10, range_ * 1.2, "#ffffff", 0.3, 5)
-	FX.burst(x, y - 20, 40, col, 620, 0.55, 5, {type = "spark"})
-	FX.burst(x, y, 16, "#c8b890", 260, 0.9, 16, {type = "smoke", add = false})
-	var fxn := "thrust_forcone" if thrust else "spin_falce"
-	FXS.play(fxn, x, y, {follow = self, ang = aim, oy = 22 if thrust else 4, speed = 1.1, scale = range_ * 1.3 / FXS.reach(fxn) if thrust else range_ * 2.3 / 208})
-	FXS.play("zap", x, y, {scale = range_ / 70, speed = 1.4, add = true, alpha = 0.9})
-	FX.text(x, y - 100, "AFFONDO CARICATO!" if thrust else "TURBINE CARICATO!", col, 22, true)
-	Sfx.play("chargeblast")
+	_charged_name(m.id, col)
+	match m.id:
+		"badile":
+			# badilata dall'alto: la terra si apre in avanti a tappe
+			_cswing("smash", 0.5, 0.3, rg, dmg, m.knock * 1.8)
+			for i in 5:
+				var d := 70.0 + i * 62.0
+				var px := x + fw.x * d; var py := y + fw.y * d
+				G.later(0.16 + i * 0.06, func():
+					me._phz({type = "circle", x = px, y = py, r = 46.0 + i * 5, dmg = dmg * 0.55, color = "#c8a070", knock = 380})
+					FX.burst(px, py, 10, "#8a6a4a", 300, 0.6, 7, {type = "chunk", grav = 600.0})
+					FX.burst(px, py, 6, "#c8b890", 160, 0.9, 16, {type = "smoke", add = false})
+					FX.kick(5))
+			_charged_fx(col)
+		"forcone":
+			# scatto lungo: chi sta sulla linea viene infilzato
+			_cswing("thrust", 0.0, 0.3, rg * 2.6, dmg, m.knock * 2.4)
+			lunge = 0.3
+			_phz({type = "line", x = x, y = y, ang = aim, len = rg * 2.8, w = 64, dur = 0.3, dmg = dmg * 0.6, color = col, knock = 300})
+			FXS.play("thrust_forcone", x, y, {follow = self, ang = aim, oy = 22, speed = 1.1, scale = rg * 2.6 / FXS.reach("thrust_forcone")})
+			_charged_fx(col)
+		"falce":
+			# il turbine classico: giro completo e onda tagliente
+			_cswing("spin", TAU, 0.38, rg * 1.75, dmg, m.knock * 2.6)
+			_phz({type = "ring", x = x, y = y, spd = 1000, maxR = rg * 3.5, w = 50, delay = 0.06, dmg = dmg * 0.45, color = col, knock = 520})
+			FX.ring(x, y - 10, rg * 3.3, col, 0.45, 10); FX.burst_z(20, x, y, 40, col, 620, 0.55, 5, {type = "spark"})
+			FXS.play("spin_falce", x, y, {follow = self, ang = aim, oy = 4, speed = 1.1, scale = rg * 4.0 / 208})
+			_charged_fx(col)
+		"mestolo":
+			# polentata: schianto e pozza gialla che rallenta
+			_cswing("smash", 0.4, 0.34, rg, dmg, m.knock * 1.5)
+			var px := x + fw.x * 60; var py := y + fw.y * 60
+			G.later(0.22, func():
+				me._phz({type = "circle", x = px, y = py, r = 150, dmg = dmg * 0.8, color = "#ffd24a", knock = 460})
+				me._phz({type = "circle", kind = "puddle", x = px, y = py, r = 140, delay = 0.1, dur = 3.0, tick = 0.5, dmg = dmg * 0.06, slow = 0.55, color = "#ffd24a", knock = 0})
+				FX.shock(px, py, 520, 1.0, 0.5); FX.kick(14)
+				FX.burst(px, py, 30, "#ffe27a", 520, 0.6, 7, {type = "chunk", grav = 700.0}); Sfx.play("boom"))
+			_charged_fx(col, 0.6)
+		"motosega":
+			# tritacarne: un secondo di tagli continui davanti
+			_cswing("grind", 0.9, 0.9, rg * 1.2, dmg * 0.3, m.knock)
+			for i in 11:
+				G.later(i * 0.08, func():
+					if me.down: return
+					var f := Vector2(cos(me.aim), sin(me.aim))
+					me._phz({type = "circle", x = me.x + f.x * 62, y = me.y + f.y * 62, r = 54, dmg = dmg * 0.11, color = col, knock = 70})
+					FX.burst_z(26, me.x + f.x * 62, me.y + f.y * 62, 6, "#ffcf6a", 380, 0.25, 3, {type = "spark", ang = me.aim, spread = 1.2})
+					FX.kick(3))
+			_charged_fx(col, 0.5)
+		"remo":
+			# due remate larghissime, andata e ritorno
+			_cswing("sweep", 4.4, 0.36, rg * 1.3, dmg * 0.7, m.knock * 2.8)
+			G.later(0.4, func():
+				if me.down: return
+				me._cswing("sweep", 4.4, 0.36, rg * 1.3, dmg * 0.7, m.knock * 2.8, -1.0)
+				me._phz({type = "ring", x = me.x, y = me.y, spd = 800, maxR = rg * 2.2, w = 44, dmg = dmg * 0.25, color = col, knock = 700})
+				Sfx.play("swing2"); FX.kick(8))
+			_charged_fx(col, 0.8)
+		"mannaia":
+			# balzo e squarcio: chi è vicino all'atterraggio sanguina
+			lunge = 0.24
+			_cswing("smash", 0.6, 0.3, rg, dmg, m.knock * 1.6)
+			G.later(0.24, func():
+				var f := Vector2(cos(me.aim), sin(me.aim))
+				var px: float = me.x + f.x * 50; var py: float = me.y + f.y * 50
+				me._phz({type = "circle", x = px, y = py, r = 120, dmg = dmg * 0.7, color = col, knock = 420, bleed = true, poison = m.get("bleed", 9) * 2.0})
+				FX.burst(px, py, 26, "#c0202a", 420, 0.6, 6, {type = "chunk", grav = 600.0}); FX.shock(px, py, 420, 0.9, 0.45); FX.kick(12))
+			_charged_fx(col, 0.6)
+		"spino":
+			# frullata: cagliata che schizza ovunque e rallenta
+			_cswing("spin", TAU, 0.3, rg * 1.4, dmg * 0.6, m.knock * 2)
+			for i in 16:
+				var a := aim + i * TAU / 16
+				G.add_proj(Proj.new({x = x, y = y, vx = cos(a) * 520, vy = sin(a) * 520, r = 11, dmg = dmg * 0.22, team = "player", life = 0.6, kind = "curd", color = "#fff8e0", owner = self, z = 26, pierce = 2, slowHit = 0.5}))
+			FX.burst_z(20, x, y, 30, "#fff8e0", 480, 0.5, 5)
+			_charged_fx(col, 0.7)
+		"fisarmonica":
+			# tre onde di liscio che respingono lontano
+			_cswing("thrust", 0.0, 0.32, rg * 0.8, dmg * 0.5, m.knock * 2)
+			for i in 3:
+				G.later(i * 0.16, func():
+					me._phz({type = "ring", x = me.x, y = me.y, spd = 720, maxR = 380.0 + i * 40, w = 46, dmg = dmg * 0.3, color = col, knock = 640})
+					FX.ring_z(20, me.x, me.y, 120, col, 0.3, 6); FX.text(me.x + randf_range(-40, 40), me.y - 70, U.pick(["♪", "♫"]), col, 26)
+					Sfx.play("boom"))
+			_charged_fx(col, 0.8)
+		_:
+			_cswing("spin", TAU, 0.38, rg * 1.75, dmg, m.knock * 2.6)
+			_phz({type = "ring", x = x, y = y, spd = 1000, maxR = rg * 3.5, w = 50, delay = 0.06, dmg = dmg * 0.45, color = col, knock = 520})
+			_charged_fx(col)
+	FX.ring_z(10, x, y, rg * 1.2, "#ffffff", 0.3, 5)
+	FXS.play("zap", x, y, {scale = rg / 70, speed = 1.4, add = true, alpha = 0.9})
+
+func _shot(o: Dictionary) -> Proj:
+	var mp := muzzle()
+	var d := {x = mp.x, y = mp.y, r = 7, team = "player", life = 1.0, owner = self, z = muz.z}
+	d.merge(o, true)
+	return G.add_proj(Proj.new(d))
 
 func charged_shot() -> void:
 	var w := ranged
@@ -277,15 +381,72 @@ func charged_shot() -> void:
 	var a := aim
 	var buff := take_dash_buff() * on_beat()
 	var dmg: float = w.dmg * maxf(2, w.n) * 3.2 * rangedMul * buff
-	var sx := x + cos(a) * 30; var sy := y + sin(a) * 30
-	G.add_proj(Proj.new({x = sx, y = sy, vx = cos(a) * 1050, vy = sin(a) * 1050, r = 20, dmg = dmg, team = "player", life = 1.3, kind = "charged", color = col, pierce = 99, owner = self, z = 24, explode = {r = 130, dmg = dmg * 0.6}, poison = w.poison * rangedMul * 2 if w.has("poison") else 0.0, charged = true}))
+	var mp := muzzle()
+	var me := self
 	rangedCd = w.cd * 2 / atkSpd; recoil = 1; lastShot = clock
-	vx -= cos(a) * 380; vy -= sin(a) * 380
+	_charged_name(w.id, col)
+	var push := 380.0
+	var big := "muzzle_big"
+	match w.id:
+		"fionda":
+			_shot({vx = cos(a) * 980, vy = sin(a) * 980, r = 18, dmg = dmg, life = 1.2, kind = "stone", color = col, pierce = 4, knock = 900, explode = {r = 70, dmg = dmg * 0.3}, charged = true})
+		"sparachiodi":
+			push = 120
+			for i in 14:
+				G.later(i * 0.032, func():
+					if me.down: return
+					var aa: float = me.aim + randf_range(-0.07, 0.07)
+					me._shot({vx = cos(aa) * 1250, vy = sin(aa) * 1250, r = 6, dmg = dmg * 0.13, life = 0.7, kind = "nail", color = col, pierce = 1})
+					me.recoil = 1; me.lastShot = me.clock
+					FXS.play("muzzle", me.muzzle().x, me.muzzle().y, {ang = me.aim, oy = me.muz.z, scale = 0.5, speed = 2.4})
+					Sfx.play("nail"))
+			big = "muzzle"
+		"doppietta":
+			push = 760
+			for k in 2:
+				G.later(k * 0.13, func():
+					if me.down: return
+					for i in 14:
+						var aa: float = me.aim + (i / 13.0 - 0.5) * 1.0 + randf_range(-0.04, 0.04)
+						me._shot({vx = cos(aa) * 820 * randf_range(0.9, 1.08), vy = sin(aa) * 820 * randf_range(0.9, 1.08), r = 6, dmg = dmg * 0.09, life = 0.42, kind = "pellet", color = col, knock = 120})
+					me.recoil = 1; FX.kick(9); Sfx.play("shotgun")
+					FXS.play("muzzle_big", me.muzzle().x, me.muzzle().y, {ang = me.aim, oy = me.muz.z, scale = 1.2, speed = 1.6}))
+		"cotechini":
+			# tre cotechini a parabola sul bersaglio
+			var tx := x + cos(a) * 300; var ty := y + sin(a) * 300
+			for i in 3:
+				var off := Vector2(cos(a + PI / 2), sin(a + PI / 2)) * (i - 1) * 90 + Vector2(cos(a), sin(a)) * (i % 2) * 60
+				var px := tx + off.x; var py := ty + off.y
+				G.later(i * 0.1, func():
+					G.lob(me.muzzle().x, me.muzzle().y, px, py, 0.6, 0, 0, "cotechino", col, me.muz.z)
+					me._phz({type = "circle", x = px, y = py, r = 100, delay = 0.6, dmg = dmg * 0.45, color = "#ff9a6a", knock = 360}))
+		"balestra":
+			# dardo che passa la stanza da parte a parte
+			_phz({type = "line", x = mp.x, y = mp.y, ang = a, len = 1600, w = 46, dur = 0.12, dmg = dmg, color = col, knock = 260, laser = true})
+			_shot({vx = cos(a) * 2600, vy = sin(a) * 2600, r = 9, dmg = 0.0, life = 0.7, kind = "bolt", color = col, pierce = 99, noWall = true})
+			FX.kick(9)
+		"verderame":
+			# nube che resta: avvelena chi ci passa
+			var tx := x + cos(a) * 240; var ty := y + sin(a) * 240
+			G.lob(mp.x, mp.y, tx, ty, 0.45, 0, 0, "acid", col, muz.z)
+			_phz({type = "circle", kind = "gas", x = tx, y = ty, r = 130, delay = 0.45, dur = 3.8, tick = 0.45, dmg = dmg * 0.05, color = col, knock = 0, poison = w.poison * rangedMul * 2.5})
+			G.later(0.45, func(): FX.burst(tx, ty, 18, col, 200, 1.2, 18, {type = "smoke", add = false}); Sfx.play("spray"))
+			push = 120
+		"lanciaforme":
+			_shot({vx = cos(a) * 640, vy = sin(a) * 640, r = 36, dmg = dmg * 0.55, life = 2.2, kind = "wheelp", color = col, pierce = 99, noWall = true, knock = 520})
+		"tromba":
+			push = 200
+			for i in 10:
+				var aa := a + (i / 9.0 - 0.5) * 1.8
+				_shot({vx = cos(aa) * 480, vy = sin(aa) * 480, r = 9, dmg = dmg * 0.16, life = 2.2, kind = "note", color = ["#ff8ae0", "#8ad8ff", "#ffe14a"][i % 3], homing = 7})
+		_:
+			_shot({vx = cos(a) * 1050, vy = sin(a) * 1050, r = 20, dmg = dmg, life = 1.3, kind = "charged", color = col, pierce = 99, explode = {r = 130, dmg = dmg * 0.6}, charged = true})
+	vx -= cos(a) * push; vy -= sin(a) * push
 	FX.kick(13); FX.stop(0.05); FX.flash = 0.12; FX.flashColor = col
-	FX.burst(sx, sy - 22, 26, col, 520, 0.4, 5, {ang = a, spread = 0.5, type = "spark"})
-	FX.ring(sx, sy - 22, 70, col, 0.3, 6); FX.shock(sx, sy - 22, 500, 0.8, 0.35)
-	FXS.play("muzzle_big", sx, sy, {ang = a, oy = 22, scale = 1.3, speed = 1.4})
-	FX.text(x, y - 100, "COLPO CARICATO!", col, 22, true)
+	FX.burst_z(muz.z, mp.x, mp.y, 26, col, 520, 0.4, 5, {ang = a, spread = 0.5, type = "spark"})
+	FX.ring_z(muz.z, mp.x, mp.y, 70, col, 0.3, 6)
+	FXS.play(big, mp.x, mp.y, {ang = a, oy = muz.z, scale = 1.3, speed = 1.4})
+	G.light_pulse(mp.x, mp.y, col, 220.0, 0.08, 1.6)
 	Sfx.play("chargeblast")
 
 func clamp_room() -> void:
@@ -344,6 +505,7 @@ func update_swing(dt: float) -> void:
 	var p := minf(1, s.t / s.dur)
 	var e := 1 - pow(1 - p, 3)
 	var cur: float = s.aim if s.type == "thrust" else lerpf(s.a0, s.a1, e)
+	if s.get("style", "") == "grind": cur = aim + sin(s.t * 38.0) * s.arc / 2; s.aim = aim
 	var reach: float = s.range * (0.35 + 0.65 * sin(minf(1, p * 1.4) * PI / 2)) if s.type == "thrust" else s.range
 	weaponAng = cur
 	slash.append({a = cur, r = reach, life = 0.32 if s.charged else 0.2, max = 0.32 if s.charged else 0.2, fin = s.fin, type = s.type, ch = s.charged})
@@ -371,6 +533,11 @@ func update_swing(dt: float) -> void:
 			G.damage_enemy(e2, s.dmg, self, {ang = ea, knock = s.knock, melee = true, fin = s.fin, charged = s.charged, poison = melee.get("bleed", 0), bleed = melee.has("bleed"), slow = melee.get("slowHit", 0)})
 	if s.t >= s.dur: swing = null
 
+# punto a terra sotto la bocca dell'arma (i proiettili nascono lì, alla quota muz.z)
+func muzzle() -> Vector2:
+	var f := clampf(muz.x, 18.0, 46.0)
+	return Vector2(x + cos(aim) * f - sin(aim) * muz.y, y + sin(aim) * f + cos(aim) * muz.y)
+
 func fire() -> void:
 	if ammo < 1:
 		lastShot = clock
@@ -386,14 +553,16 @@ func fire() -> void:
 	for i in n:
 		var jit := 0.06 if w.id == "sparachiodi" else (0.08 if w.id == "doppietta" else 0.0)
 		var a := aim + ((float(i) / (n - 1) - 0.5) * sp if n > 1 else 0.0) + randf_range(-1, 1) * jit
-		var sx := x + cos(aim) * 26; var sy := y + sin(aim) * 26
+		var mp := muzzle()
+		var sx := mp.x; var sy := mp.y
 		G.add_proj(Proj.new({x = sx, y = sy, vx = cos(a) * w.spd * randf_range(0.92, 1.05), vy = sin(a) * w.spd * randf_range(0.92, 1.05), r = w.r, dmg = w.dmg * rangedMul * buff, team = "player",
-			life = w.life * (randf_range(0.8, 1.15) if w.has("poison") else 1.0), kind = w.kind, color = w.color, pierce = pierce + int(w.get("pierce", 0)), owner = self, z = 22,
+			life = w.life * (randf_range(0.8, 1.15) if w.has("poison") else 1.0), kind = w.kind, color = w.color, pierce = pierce + int(w.get("pierce", 0)), owner = self, z = muz.z,
 			explode = {r = w.explode.r, dmg = w.explode.dmg * rangedMul * buff} if w.has("explode") else null, poison = w.poison * rangedMul if w.has("poison") else 0.0, noWall = w.get("noWall", false), homing = w.get("homing", 0)}))
-	FX.burst(x + cos(aim) * 30, y - 22 + sin(aim) * 30, 5, w.color, 260, 0.18, 3, {ang = aim, spread = 0.4, type = "spark"})
+	var m0 := muzzle()
+	FX.burst_z(muz.z, m0.x, m0.y, 5, w.color, 260, 0.18, 3, {ang = aim, spread = 0.4, type = "spark"})
 	var big: bool = w.id == "doppietta" or w.id == "cotechini"
-	FXS.play("muzzle_big" if big else "muzzle", x + cos(aim) * 28, y + sin(aim) * 28, {ang = aim, oy = 22, scale = 0.75 if big else 0.55, speed = 1.6 if big else 2.2})
-	G.light_pulse(x + cos(aim) * 28, y + sin(aim) * 28 + 20, "#ffd890", 160.0 if big else 110.0, 0.06, 1.4 if big else 0.9)
+	FXS.play("muzzle_big" if big else "muzzle", m0.x, m0.y, {ang = aim, oy = muz.z, scale = 0.75 if big else 0.55, speed = 1.6 if big else 2.2})
+	G.light_pulse(m0.x, m0.y, "#ffd890", 160.0 if big else 110.0, 0.06, 1.4 if big else 0.9)
 	var kb := 260.0 if w.id == "doppietta" else 30.0
 	vx -= cos(aim) * kb; vy -= sin(aim) * kb
 	Sfx.play(w.snd)
@@ -403,14 +572,14 @@ func hurt(dmg, src = null, why = null) -> bool:
 	if down or inv > 0 or dashT > 0 or G.mode != "run": return false
 	if shieldInt > 0 and shieldT <= 0:
 		shieldT = shieldInt; inv = 0.5
-		FX.text(x, y - 70, "PARATO!", "#cfd8e0", 24); FX.ring(x, y - 20, 70, "#cfd8e0", 0.35, 8); FX.burst(x, y - 20, 14, "#e8f0ff", 300, 0.3, 3, {type = "spark"}); Sfx.play("hit")
+		FX.text(x, y - 70, "PARATO!", "#cfd8e0", 24); FX.ring_z(20, x, y, 70, "#cfd8e0", 0.35, 8); FX.burst_z(20, x, y, 14, "#e8f0ff", 300, 0.3, 3, {type = "spark"}); Sfx.play("hit")
 		return false
 	dmg = roundf(dmg * D.DIFF.dmg * (1 - defense))
 	hp -= dmg; inv = 0.75; hurtFlash = 0.3
 	FX.text(x, y - 60, "-%d" % dmg, "#ff4a4a", 26)
 	FX.kick(10); FX.stop(0.07); FX.flash = 0.35; FX.flashColor = "#ff2020"
 	Inp.rumble(dev, 0.5, 0.9, 0.25)
-	FX.burst(x, y - 20, 12, "#ff3a3a", 260, 0.4, 4)
+	FX.burst_z(20, x, y, 12, "#ff3a3a", 260, 0.4, 4)
 	Sfx.play("hurt")
 	if thorns > 0 and src != null and src is Ent and not src.dead and not (src is Player): G.damage_enemy(src, thorns, self, {ang = U.ang_to(self, src), knock = 200, noCrit = true})
 	if hp <= 0:
@@ -424,13 +593,13 @@ func hurt(dmg, src = null, why = null) -> bool:
 		else:
 			hp = 0; down = true; ghost = true; swing = null; reviveProg = 0; G.note_down(self, src, why)
 			FX.text(x, y - 80, "CONTAGIATO!", "#9fff6a", 30)
-			FX.burst(x, y - 20, 40, "#9fff6a", 300, 0.9, 6, {type = "smoke", add = false})
+			FX.burst_z(20, x, y, 40, "#9fff6a", 300, 0.9, 6, {type = "smoke", add = false})
 	return true
 
 func on_beat() -> float:
 	beatN += 1
 	if tempo <= 0 or beatN % 4 != 0: return 1.0
-	FX.text(x + randf_range(-10, 10), y - 90, "♪ A TEMPO!", "#ff8ae0", 20); FX.ring(x, y - 20, 60, "#ff6ad0", 0.3, 5)
+	FX.text(x + randf_range(-10, 10), y - 90, "♪ A TEMPO!", "#ff8ae0", 20); FX.ring_z(20, x, y, 60, "#ff6ad0", 0.3, 5)
 	return 1 + tempo
 
 func take_dash_buff() -> float:

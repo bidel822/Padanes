@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxr8xwjxkumsg"
+uid="uid://cyi3pg5vwd6hm"
 path="res://.godot/imported/p_negozio_bottega_color_4.webp-b4dfec424b75d9288e11dded6c02494f.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "8bed88e50be0b84393d2ac99292a7366"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://m7bxkcha14ac"
+uid="uid://bmri3exav14ba"
 path="res://.godot/imported/clown_color_4.webp-390e751df5a526171cdf6f25b992c79b.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ba2174b4fbfd16e60368456bc8edbd58"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -38,13 +38,13 @@ func update(dt: float) -> void:
 		burnT -= dt; hp -= burnDps * dt
 		if randf() < 0.3:
 			var c = U.pick(["#ff2a3a", "#c0101a"]) if bleeding else (U.pick(["#5aff8a", "#b0ff6a"]) if poisoned else U.pick(["#ff8a2a", "#ffcf4a"]))
-			FX.add({x = x + randf_range(-10, 10), y = y - randf_range(10, 40), vy = -60.0, life = 0.4, size = 4.0, color = c})
+			FX.add({x = x + randf_range(-10, 10), y = y, z = randf_range(10, 40), vy = -60.0, life = 0.4, size = 4.0, color = c})
 		if hp <= 0:
 			G.kill_enemy(self, burnSrc); return
 	cd -= dt; st -= dt
 	if slowT > 0:
 		slowT -= dt
-		if randf() < 0.15: FX.add({x = x + randf_range(-12, 12), y = y - randf_range(10, 40), vy = 20.0, life = 0.5, size = 3.0, color = "#bfe8ff"})
+		if randf() < 0.15: FX.add({x = x + randf_range(-12, 12), y = y, z = randf_range(10, 40), vy = 20.0, life = 0.5, size = 3.0, color = "#bfe8ff"})
 	var t = G.nearest_player(self)
 	var k := exp(-8 * dt)
 	x += kx * dt; y += ky * dt; kx *= k; ky *= k
@@ -148,10 +148,10 @@ func ai_fisher(dt: float, t) -> void:
 			state = "recover"; st = 0.5; cd = def.shot.cd * randf_range(0.85, 1.25); squash = -0.15
 			if cast:
 				G.add_hazard(Hazard.new({type = "line", kind = "lenza", x = x, y = y - 30, ang = castAng, len = 520, w = 26, delay = 0, dur = 0.15, dmg = dmg, color = "#e8f4ff", pull = self}))
-				G.add_proj(Proj.new({x = x, y = y - 8, vx = cos(castAng) * 1300, vy = sin(castAng) * 1300, r = 8, dmg = 0, team = "enemy", life = 0.4, kind = "hook", color = "#c8d8e8", z = 22, pierce = 99}))
+				G.add_proj(Proj.new({x = x, y = y, vx = cos(castAng) * 1300, vy = sin(castAng) * 1300, r = 8, dmg = 0, team = "enemy", life = 0.4, kind = "hook", color = "#c8d8e8", z = 22, pierce = 99}))
 				Sfx.play("swing")
 			else:
-				G.enemy_shot(x, y - 30, U.ang_to(self, t), 380, dmg, {kind = "fish", color = U.pick(D.FISH_COLS), r = 11})
+				G.enemy_shot(x, y, U.ang_to(self, t), 380, dmg, {z = 30, kind = "fish", color = U.pick(D.FISH_COLS), r = 11})
 				Sfx.play("eshoot")
 	elif state == "recover":
 		if st <= 0: state = "move"
@@ -169,13 +169,13 @@ func ai_shooter(dt: float, t) -> void:
 		windup = true; face = U.ang_to(self, t)
 		if st <= 0:
 			state = "recover"; st = 0.3; cd = sh.cd * randf_range(0.85, 1.2); squash = -0.15
-			if sh.get("lob", false): G.lob(x, y - 30, t.x, t.y, 0.9, 50, dmg, sh.kind, sh.color)
+			if sh.get("lob", false): G.lob(x, y, t.x, t.y, 0.9, 50, dmg, sh.kind, sh.color, 30)
 			else:
 				var base := U.ang_to(self, t)
 				var n: int = sh.n
 				for i in n:
 					var a2: float = base + ((float(i) / (n - 1) - 0.5) * sh.spread if n > 1 else 0.0)
-					G.enemy_shot(x, y - 24, a2, sh.spd, dmg, {kind = sh.kind, color = sh.color})
+					G.enemy_shot(x, y, a2, sh.spd, dmg, {z = 24, kind = sh.kind, color = sh.color})
 			Sfx.play("eshoot")
 	elif state == "recover":
 		if st <= 0: state = "move"
@@ -191,7 +191,7 @@ func ai_flyer(dt: float, t) -> void:
 		windup = true
 		if st <= 0:
 			state = "move"; cd = def.shot.cd * randf_range(0.8, 1.3)
-			G.enemy_shot(x, y - 30, atan2(t.y - 20 - (y - 30), t.x - x), def.shot.spd, dmg, {kind = def.shot.kind, color = def.shot.color}); Sfx.play("eshoot")
+			G.enemy_shot(x, y, atan2(t.y - y, t.x - x), def.shot.spd, dmg, {z = 30, kind = def.shot.kind, color = def.shot.color}); Sfx.play("eshoot")
 
 func ai_bomber(dt: float, t) -> void:
 	var d := U.dist(self, t)
@@ -263,17 +263,17 @@ func ai_sniper(dt: float, t) -> void:
 		_keep_range(dt, t, 620, 380, a, 0.5, 60)
 		face = a
 		if cd <= 0 and d < 950:
-			state = "aim"; st = 1.05; aimA = atan2(t.y - 20 - (y - 30), t.x - x)
+			state = "aim"; st = 1.05; aimA = atan2(t.y - y, t.x - x)
 			laser = G.add_hazard(Hazard.new({type = "line", x = x, y = y - 30, ang = aimA, len = 1500, w = 10, delay = 1.05, dmg = 0, tele = true, color = "#ff2a2a"}))
 	elif state == "aim":
 		windup = true
-		if st > 0.35: aimA += angle_difference(aimA, atan2(t.y - 20 - (y - 30), t.x - x)) * minf(1, dt * 6)
+		if st > 0.35: aimA += angle_difference(aimA, atan2(t.y - y, t.x - x)) * minf(1, dt * 6)
 		face = aimA
 		if laser != null:
 			laser.x = x; laser.y = y - 30; laser.ang = aimA
 		if st <= 0:
 			state = "recover"; st = 0.5; cd = sh.cd * randf_range(0.85, 1.2); squash = -0.2; kx -= cos(aimA) * 160; ky -= sin(aimA) * 160
-			G.enemy_shot(x + cos(aimA) * 30, y - 30 + sin(aimA) * 30 - 22, aimA, sh.spd, dmg, {kind = "bullet", color = sh.color, r = 7}); Sfx.play("shotgun"); FX.kick(3)
+			G.enemy_shot(x + cos(aimA) * 30, y + sin(aimA) * 30, aimA, sh.spd, dmg, {z = 30, kind = "bullet", color = sh.color, r = 7}); Sfx.play("shotgun"); FX.kick(3)
 	elif state == "recover":
 		if st <= 0: state = "move"
 

@@ -442,24 +442,32 @@ def pose(anim, i, n):
         # zombi: curvo, braccia protese, passo trascinato
         R('Schiena', y=d(16)); R('Testa', y=d(-6), x=d(8))
         if anim == 'walk':
-            B.location.z = 0.94 + 0.02 * abs(c)
-            R('Schiena', y=d(16), x=d(5 * s))
+            # passo strascicato ma ampio: anca che rolla, ginocchio che si piega sulla gamba in volo,
+            # piede che striscia, testa che ciondola in ritardo
+            B.location.z = 0.93 + 0.035 * abs(c)
+            B.rotation_euler = (d(4 * s), 0, d(-6 * s))
+            R('Schiena', y=d(18), x=d(-6 * s), z=d(8 * s)); R('Testa', y=d(-8), x=d(8 + 6 * c), z=d(-6 * s))
             for side, k in (('S', 1), ('D', -1)):
                 sw = s * k
-                R(f'Anca{side}', y=d(-24 * sw)); R(f'Ginocchio{side}', y=d(12 + 25 * max(0, -sw)))
-                R(f'Spalla{side}', x=d(6 * k), y=d(-75 + 10 * sw * (1 if k > 0 else 0.6))); R(f'Gomito{side}', y=d(-15))
+                back = math.sin(ph + (0 if k > 0 else math.pi) - math.pi / 2)
+                R(f'Anca{side}', y=d(-32 * sw), x=d(3 * k))
+                R(f'Ginocchio{side}', y=d(10 + 48 * max(0, back)))
+                R(f'Caviglia{side}', y=d(-12 * sw + 10 * max(0, back)))
+                R(f'Spalla{side}', x=d(8 * k), y=d(-72 + 14 * sw), z=d(-6 * k)); R(f'Gomito{side}', y=d(-18 - 10 * max(0, sw)))
         elif anim == 'windup':
-            B.location.z = 0.92
-            R('Schiena', y=d(-8 - 4 * i)); R('Testa', y=d(-14))
-            R('AncaS', y=d(-15)); R('AncaD', y=d(18)); R('GinocchioS', y=d(15)); R('GinocchioD', y=d(10))
+            # carica: busto all'indietro, braccia alzate sopra la testa
+            B.location.z = 0.92 - 0.02 * i
+            R('Schiena', y=d(-6 - 8 * i)); R('Testa', y=d(-14))
+            R('AncaS', y=d(-18)); R('AncaD', y=d(20)); R('GinocchioS', y=d(18)); R('GinocchioD', y=d(12))
             for side, k in (('S', 1), ('D', -1)):
-                R(f'Spalla{side}', x=d(14 * k), y=d(-150 - 10 * i)); R(f'Gomito{side}', y=d(-50))
+                R(f'Spalla{side}', x=d(14 * k), y=d(-140 - 30 * i)); R(f'Gomito{side}', y=d(-55))
         else:
-            B.location.z = 0.9
-            R('Schiena', y=d(34 + 6 * i)); R('Testa', y=d(-30))
-            R('AncaS', y=d(-40)); R('GinocchioS', y=d(40)); R('AncaD', y=d(25)); R('GinocchioD', y=d(20))
+            # colpo: dall'alto si abbatte in avanti col peso di tutto il corpo
+            B.location.z = 0.9 - 0.06 * i
+            R('Schiena', y=d(-14 + 56 * i)); R('Testa', y=d(-14 - 14 * i))
+            R('AncaS', y=d(-18 - 30 * i)); R('GinocchioS', y=d(18 + 30 * i)); R('AncaD', y=d(20 + 8 * i)); R('GinocchioD', y=d(12 + 12 * i))
             for side, k in (('S', 1), ('D', -1)):
-                R(f'Spalla{side}', x=d(8 * k), y=d(-80 - 8 * i)); R(f'Gomito{side}', y=d(-5))
+                R(f'Spalla{side}', x=d(10 * k), y=d(-170 + 115 * i)); R(f'Gomito{side}', y=d(-50 + 45 * i))
         if ROD[0]:
             rod_pose(anim, i, n, s)
 

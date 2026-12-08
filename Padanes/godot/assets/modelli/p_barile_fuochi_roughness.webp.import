@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1jgjdntitfnh"
+uid="uid://dsah0i08tdc4f"
 path="res://.godot/imported/p_barile_fuochi_roughness.webp-8de6abf9f8b58009a32170f1c8103c25.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "d19d2badd94e7a15c8a6c9117a21cb52"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

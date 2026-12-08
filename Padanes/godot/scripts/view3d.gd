@@ -11,6 +11,8 @@ const YAW := 45.0
 const PITCH := 35.0
 const ORTHO := 17.0
 const CAM_DIST := 46.0
+const HOLD_MELEE := 0.8   # armi in mano: scala rispetto al personaggio
+const HOLD_RANGED := 0.6
 const MODEL_K := 1.2      # scala extra dei modelli 3D di personaggi e nemici   # distanza della camera ortografica: non cambia l'inquadratura, solo l'aria attraversata
 const TEX := ["asfalto", "ciottoli", "erba", "fango", "ghiaia", "marciapiede", "marmo_chiaro", "marmo_scuro", "parquet", "piastrelle_caseificio", "piastrelle_piscina", "prato", "terrazzo"]
 const FLOOR_TEX := {asphalt = ["asfalto", "marciapiede"], cobble = ["ciottoli", "marmo_chiaro"], dairy = ["piastrelle_caseificio", "terrazzo"], dance = ["parquet", "marmo_scuro"],
@@ -57,6 +59,10 @@ var base_xf := Transform2D.IDENTITY
 var pxs := 1.0
 var shake_off := Vector3.ZERO
 var ground_fog: FogMaterial
+var blade_pts := {}      # id giocatore -> campioni [base, punta, tempo, colore, bagliore, forte] della lama
+var trail_mi: MeshInstance3D
+var trail_im: ImmediateMesh
+var trail_mat: StandardMaterial3D
 var debug_zoom := 1.0     # solo per i test (panoramiche e primi piani)
 
 func _ready() -> void:
@@ -637,8 +643,180 @@ func _shatter(n: Node3D, from: Vector2) -> void:
 		made += 1
 	n.queue_free()
 
+func has_actor(o) -> bool:
+	return o != null and actors.has(o.get_instance_id())
+
+# Braccia sopra l'animazione di corsa: fendenti, affondi, carica, mira e rinculo. Angoli come in Blender
+# (gradi): y negativo porta il braccio in avanti, z positivo lo gira verso sinistra. Restituisce dove guarda il busto.
+func _pose_player(a: Actor3D, p, dt: float) -> float:
+	var face: float = p.aim
+	var s = p.swing
+	var m: Dictionary = p.melee
+	var chg = p.chg
+	# ---- destra: arma da mischia
+	if p.sup != null:
+		face = _pose_super(a, p)
+	elif s != null:
+		var k: float = clampf(s.t / s.dur, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - k, 3)
+		if s.type == "thrust":
+			var ext := sin(minf(1.0, k * 1.4) * PI / 2)
+			if k > 0.75: ext = lerpf(ext, 0.55, (k - 0.75) / 0.25)
+			a.set_joint("SpallaD", -4, lerpf(28, -86, ext), lerpf(4, 14, ext))
+			a.set_joint("GomitoD", 0, lerpf(-118, -2, ext))
+			a.set_joint("ManoD", 0, 90)
+			a.add_joint("Schiena", 0, lerpf(-4, 16, ext), lerpf(24, -16, ext))
+		else:
+			var full: bool = s.arc >= TAU - 0.01
+			face = p.weaponAng if full else p.aim + angle_difference(p.aim, p.weaponAng) * 0.4
+			var yaw := -rad_to_deg(angle_difference(-a.yaw, p.weaponAng))
+			var twist := clampf(yaw * 0.35, -30.0, 30.0)
+			var smash: bool = m.id == "mestolo" or (s.fin and m.id == "mannaia") or s.get("style", "") == "smash"
+			var pitch := -84.0
+			if s.get("style", "") == "grind": pitch = -78.0 + sin(s.t * 50.0) * 6.0
+			elif smash: pitch = lerpf(-165, -45, e)
+			elif s.fin: pitch = lerpf(-118, -72, e)
+			a.add_joint("Schiena", 0, lerpf(-12, 32, e) if smash else 10.0, twist)
+			a.set_joint("SpallaD", -6, pitch, clampf(yaw - twist, -105.0, 85.0))
+			a.set_joint("GomitoD", 0, -10)
+			a.set_joint("ManoD", 0, 72.0 if smash else 14.0 - pitch)
+	elif chg != null and chg.kind == "melee":
+		var ck: float = p.charge_k()
+		a.add_joint("Schiena", 0, 8, -30 * ck)
+		a.set_joint("SpallaD", -12, -55, -80 * ck)
+		a.set_joint("GomitoD", 0, -45)
+		a.set_joint("ManoD", 0, 80)
+	else:
+		# pronto: lama avanti e un po' in basso, il braccio segue la corsa
+		a.set_joint("GomitoD", 0, -50, 0, 0.85)
+		a.set_joint("ManoD", 0, 62)
+	# ---- sinistra: arma a distanza (alzata quando spari o carichi, poi torna giù)
+	var aiming: bool = (p.clock - p.lastShot) < 0.5 or (chg != null and chg.kind == "ranged")
+	var aw: float = move_toward(a.get_meta("aimw", 0.0), 1.0 if aiming else 0.0, dt * (16.0 if aiming else 4.0))
+	a.set_meta("aimw", aw)
+	var rc: float = p.recoil
+	var shake: float = sin(G.time * 70) * 2.0 * p.charge_k() if chg != null and chg.kind == "ranged" else 0.0
+	a.set_joint("SpallaS", -4, -24 + rc * 10 + shake, -16, aw)
+	a.set_joint("GomitoS", 0, lerpf(-40, -66 - rc * 16, aw))
+	a.set_joint("ManoS", 0, lerpf(45, 90 - rc * 24, aw), 16 * aw)
+	return face
+
+# posa del braccio armato durante la super: colpi dall'alto, affondi o rotazioni a seconda dell'arma
+func _pose_super(a: Actor3D, p) -> float:
+	var s = p.sup
+	var t: float = s.t
+	var face: float = p.aim
+	match s.id:
+		"badile", "mestolo":
+			# su fino al cielo, poi giù di schianto (il mestolo aspetta che la pentola arrivi)
+			var t0 := 0.12 if s.id == "badile" else 0.5
+			var k := clampf((t - t0 * 0.6) / (t0 * 0.4 + 0.08), 0.0, 1.0)
+			var e := 1.0 - pow(1.0 - k, 3)
+			var pitch := lerpf(-172, -40, e) if t > t0 * 0.6 else lerpf(-90, -172, t / (t0 * 0.6))
+			face = s.get("ang", p.aim) if s.id == "badile" else p.aim
+			a.add_joint("Schiena", 0, lerpf(-14, 34, e), 0)
+			a.set_joint("SpallaD", -6, pitch, 0)
+			a.set_joint("GomitoD", 0, -8)
+			a.set_joint("ManoD", 0, 72)
+		"forcone":
+			# carica a lancia in resta
+			face = s.ang
+			a.set_joint("SpallaD", -4, -84, 12)
+			a.set_joint("GomitoD", 0, -4)
+			a.set_joint("ManoD", 0, 90)
+			a.add_joint("Schiena", 0, 18, -14)
+		"fisarmonica":
+			# mantice: il braccio si apre e si chiude a tempo
+			var o := sin(t * 10)
+			a.add_joint("Schiena", 0, 6, o * 10)
+			a.set_joint("SpallaD", -10, -70 + o * 20, -40 + o * 40)
+			a.set_joint("GomitoD", 0, -60 + o * 30)
+			a.set_joint("ManoD", 0, 60)
+		_:
+			# trottola: braccio teso di lato, il corpo segue l'arma
+			face = p.weaponAng
+			var down := 10.0 if s.id == "motosega" else 0.0
+			a.add_joint("Schiena", 0, 12, 0)
+			a.set_joint("SpallaD", -8, -84 + down + sin(t * 40) * 4, 30)
+			a.set_joint("GomitoD", 0, -8)
+			a.set_joint("ManoD", 0, 14 + 84 - down)
+	return face
+
+# campiona la lama (dal manico alla punta) mentre fende: ne esce una scia 3D attaccata all'arma vera
+func _blade_trail(pid: int, p, w: Node3D, mk: String, t: float) -> void:
+	if p.swing == null and p.sup == null: return
+	var arr: Array = blade_pts.get(pid, [])
+	var L: float = Models.info(mk).bbox[3]
+	var gt := w.global_transform
+	var tip: Vector3 = gt * Vector3(L, 0, 0)
+	var strong: bool = p.sup != null or p.swing.charged or p.swing.fin
+	arr.append([gt * Vector3(L * 0.22, 0, 0), tip, t, U.col(p.melee.color), U.col(p.melee.glow), strong])
+	blade_pts[pid] = arr
+	if randf() < 0.6:
+		FX.add({x = tip.x * K, y = tip.z * K, z = tip.y * K / FX.ZK, vx = randf_range(-70, 70), vy = randf_range(-70, 70), life = 0.28, size = 3.0, color = p.melee.glow, type = "dot"})
+
+func _build_trails(t: float) -> void:
+	if trail_mi == null or not is_instance_valid(trail_mi):
+		trail_im = ImmediateMesh.new()
+		trail_mat = StandardMaterial3D.new()
+		trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		trail_mat.vertex_color_use_as_albedo = true
+		trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		trail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		trail_mat.albedo_color = Color(1.1, 1.1, 1.1)
+		trail_mi = MeshInstance3D.new()
+		trail_mi.mesh = trail_im
+		trail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		trail_mi.extra_cull_margin = 1000.0
+		add_child(trail_mi)
+	trail_im.clear_surfaces()
+	for pid in blade_pts.keys():
+		var arr: Array = blade_pts[pid]
+		while not arr.is_empty() and t - arr[0][2] > (0.2 if arr[0][5] else 0.12): arr.pop_front()
+		if arr.size() < 2:
+			if arr.is_empty(): blade_pts.erase(pid)
+			continue
+		# curva morbida tra i campioni (Catmull-Rom), poi un nastro sottile sulla parte esterna della lama
+		var pts: Array = []
+		for i in range(1, arr.size()):
+			var q0: Array = arr[maxi(0, i - 2)]
+			var q1: Array = arr[i - 1]
+			var q2: Array = arr[i]
+			var q3: Array = arr[mini(arr.size() - 1, i + 1)]
+			for k in 4:
+				var u := k / 4.0
+				pts.append([_cr(q0[0], q1[0], q2[0], q3[0], u), _cr(q0[1], q1[1], q2[1], q3[1], u), lerpf(q1[2], q2[2], u)])
+		var last: Array = arr[arr.size() - 1]
+		pts.append([last[0], last[1], last[2]])
+		var col: Color = last[3]
+		var hot: Color = Color(1, 0.97, 0.9) if last[5] else last[4]
+		var life := 0.2 if last[5] else 0.12
+		trail_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, trail_mat)
+		for i in range(1, pts.size()):
+			var A: Array = pts[i - 1]
+			var B: Array = pts[i]
+			var fa := pow(clampf(1.0 - (t - A[2]) / life, 0.0, 1.0), 1.6)
+			var fb := pow(clampf(1.0 - (t - B[2]) / life, 0.0, 1.0), 1.6)
+			# righe: 55% della lama (trasparente) -> 88% (colore) -> punta (bagliore)
+			var rows := [[(A[0] as Vector3).lerp(A[1], 0.55), (B[0] as Vector3).lerp(B[1], 0.55), Color(col, 0.0), Color(col, 0.0)],
+				[(A[0] as Vector3).lerp(A[1], 0.88), (B[0] as Vector3).lerp(B[1], 0.88), Color(col, 0.4 * fa), Color(col, 0.4 * fb)],
+				[A[1], B[1], Color(hot, 0.85 * fa), Color(hot, 0.85 * fb)]]
+			for r in 2:
+				var R0: Array = rows[r]
+				var R1: Array = rows[r + 1]
+				for v in [[R0[0], R0[2]], [R1[0], R1[2]], [R1[1], R1[3]], [R0[0], R0[2]], [R1[1], R1[3]], [R0[1], R0[3]]]:
+					trail_im.surface_set_color(v[1]); trail_im.surface_add_vertex(v[0])
+		trail_im.surface_end()
+
+static func _cr(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, u: float) -> Vector3:
+	var u2 := u * u
+	return 0.5 * ((2.0 * p1) + (p2 - p0) * u + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * u2 * u)
+
 func _weapon(id: int, key: String) -> Node3D:
 	var w: Node3D = weapons.get(id)
+	if w != null and not is_instance_valid(w):
+		weapons.erase(id); w = null
 	if w != null and w.get_meta("key", "") != key:
 		w.queue_free(); weapons.erase(id); w = null
 	if w == null:
@@ -736,24 +914,29 @@ func _sync_entities() -> void:
 			var hit: bool = p.hurtFlash > 0.2
 			if hit and not a.flashing: a.kick(Vector2(cos(p.aim + PI), sin(p.aim + PI)), 2.5)
 			a.set_flash(hit)
-			a.tick(dt, Vector3(p.x / K, 0, p.y / K), p.aim, sc, 22.0)
+			var armed: bool = not p.down and not p.ghost
+			var face: float = _pose_player(a, p, dt) if armed else p.aim
+			var spin_turn: bool = (p.swing != null and p.swing.arc >= TAU - 0.01) or (p.sup != null and not p.sup.id in ["badile", "mestolo", "forcone", "fisarmonica"])
+			a.tick(dt, Vector3(p.x / K, 0, p.y / K), face, sc, 60.0 if spin_turn else 22.0)
 			a.visible = not (p.inv > 0 and p.dashT <= 0 and not p.down and sin(t * 40) > 0.6)
 			a.set_alpha((0.35 + sin(t * 6) * 0.1) if p.ghost else 1.0)
-			# armi in mano: corpo a corpo che segue il fendente, distanza puntata dove miri
-			if not p.down and not p.ghost:
-				var wa: float = p.weaponAng
-				var ext := 6.0 if p.swing != null else 0.0
-				var w := _weapon(pid * 4 + 1, "w_" + p.melee.id)
+			# armi davvero impugnate: corpo a corpo nella destra, distanza nella sinistra
+			if armed:
+				var mk: String = "w_" + p.melee.id
+				var w := _weapon(pid * 4 + 1, mk)
 				if w != null:
-					w.position = Vector3((p.x + cos(wa) * (10 + ext)) / K, 0.92 * sc, (p.y + sin(wa) * (10 + ext)) / K)
-					w.basis = Basis(Vector3.UP, -wa) * Basis(Vector3.BACK, -0.3 if p.swing == null else 0.0)
-					w.scale = Vector3.ONE * sc
-				var w2 := _weapon(pid * 4 + 2, "w_" + p.ranged.id)
+					a.hold("D", w, HOLD_MELEE)
+					_blade_trail(pid, p, w, mk, t)
+				var rk: String = "w_" + p.ranged.id
+				var w2 := _weapon(pid * 4 + 2, rk)
 				if w2 != null:
-					var ra: float = p.aim
-					w2.position = Vector3((p.x - cos(ra) * p.recoil * 6 + cos(ra) * 6) / K, 0.78 * sc, (p.y - sin(ra) * p.recoil * 6 + sin(ra) * 6) / K)
-					w2.basis = Basis(Vector3.UP, -ra) * Basis(Vector3.BACK, p.recoil * 0.6)
-					w2.scale = Vector3.ONE * sc
+					a.hold("S", w2, HOLD_RANGED)
+					if a.get_meta("aimw", 0.0) > 0.97:
+						# bocca dell'arma nel mondo -> dove nascono proiettili e vampate (avanti, di lato, quota)
+						var tip: Vector3 = w2.global_transform * Vector3(Models.info(rk).bbox[3], 0, 0)
+						var d := Vector2(tip.x * K - p.x, tip.z * K - p.y)
+						var dir := Vector2(cos(p.aim), sin(p.aim))
+						p.muz = Vector3(d.dot(dir), d.dot(Vector2(-dir.y, dir.x)), tip.y * K / FX.ZK)
 			continue
 		if not SPR.has(key): continue
 		var s := _sprite(pid, key)
@@ -878,9 +1061,12 @@ func _sync_entities() -> void:
 		props3d.erase(id)
 		if is_instance_valid(n): _shatter(n, Vector2(n.position.x * K, n.position.z * K + 1))
 	for id in weapons.keys():
+		if not is_instance_valid(weapons[id]):
+			weapons.erase(id); continue
 		if seen_w.has(id):
 			weapons[id].visible = true; continue
 		weapons[id].queue_free(); weapons.erase(id)
+	_build_trails(t)
 
 func _sync_lights() -> void:
 	var R: Dictionary = G.room
@@ -1004,7 +1190,7 @@ func _draw_ground() -> void:
 		pen.ell(h.x, h.y, 38, 30, "#3a3a40"); pen.ell(h.x, h.y, 31, 24, "#55555c")
 		for i in range(-24, 25, 12):
 			pen.line(h.x + i, h.y - 22, h.x + i, h.y + 22, "#2a2a30", 3); pen.line(h.x - 28, h.y + i * 0.8, h.x + 28, h.y + i * 0.8, "#2a2a30", 3)
-		if randf() < 0.25: FX.add({x = h.x + randf_range(-20, 20), y = h.y - 5, vx = randf_range(-10, 10), vy = randf_range(-50, -25), life = randf_range(1, 1.6), size = randf_range(10, 16), type = "smoke", color = "#9fdc5a", add = false})
+		if randf() < 0.25: FX.add({x = h.x + randf_range(-20, 20), y = h.y, z = 5, vx = randf_range(-10, 10), vy = randf_range(-50, -25), life = randf_range(1, 1.6), size = randf_range(10, 16), type = "smoke", color = "#9fdc5a", add = false})
 	for f in G.superFx:
 		if f.get("ground", false): f.draw.call(pen, f)
 	for h in G.hazards: _draw_hazard(pen, h, t)
@@ -1075,8 +1261,26 @@ func _draw_charge_ground(pen: Pen, p, t: float) -> void:
 func _draw_hazard(pen: Pen, h, t: float) -> void:
 	if h.team == "player":
 		if h.active:
-			var a: float = 1 - (h.t - h.delay) / (h.dur + 0.25)
-			pen.circ(h.x, h.y, h.r, U.col(h.color, 0.35 * a))
+			var a: float = clampf(1 - (h.t - h.delay) / (h.dur + 0.25), 0.0, 1.0)
+			var pc: Color = U.col(h.color)
+			if h.type == "line":
+				# fascio: alone colorato e anima bianca che si stringono
+				var dir := Vector2(cos(h.ang), sin(h.ang))
+				var nrm := Vector2(-dir.y, dir.x)
+				var o := Vector2(h.x, h.y)
+				for k in [[1.0, 0.35], [0.45, 0.6], [0.15, 0.95]]:
+					var hw: float = h.w / 2 * k[0] * (0.4 + 0.6 * a)
+					var col := pc if k[0] > 0.2 else Color(1, 1, 1)
+					pen.poly(PackedVector2Array([o + nrm * hw, o + dir * h.len + nrm * hw, o + dir * h.len - nrm * hw, o - nrm * hw]), Color(col, k[1] * a))
+			elif h.kind == "gas" or h.kind == "puddle":
+				var fa := minf(1.0, (h.delay + h.dur - h.t + 0.25) * 2)
+				pen.circ(h.x, h.y, h.r, Color(pc, 0.3 * fa))
+				pen.ring(h.x, h.y, h.r, Color(pc, 0.7 * fa), 3)
+				for i in 5: pen.circ(h.x + sin(t * 1.7 + i * 1.3 + h.x) * h.r * 0.55, h.y + cos(t * 2.3 + i * 2.1) * h.r * 0.45, h.r * 0.22, Color(pc, 0.18 * fa))
+			elif h.type == "ring":
+				pen.ring(h.x, h.y, h.r, Color(pc, 0.7 * a), h.w * 0.35)
+			else:
+				pen.circ(h.x, h.y, h.r, Color(pc, 0.35 * a))
 		return
 	var prog := minf(1, h.t / maxf(0.01, h.delay))
 	var col: Color = U.col(h.color)
@@ -1167,7 +1371,8 @@ func _draw_over_add() -> void:
 	if R.zone != null:
 		for f in R.fog: pen.glow(f.x, f.y, f.r, U.col(R.zone.fog, f.a))
 	FX.draw(pen, true)
-	for p in G.players: _draw_slash(pen, p)
+	for p in G.players:
+		if not has_actor(p): _draw_slash(pen, p)
 	pen.base = base_xf; pen.reset()
 	for f in G.superFx:
 		if not f.get("ground", false) and f.get("add", false):
@@ -1220,9 +1425,9 @@ func _draw_over_add() -> void:
 			var sp := proj(o.x, o.y, 106)
 			pen.glow(sp.x, sp.y, 40 * pxs, Color(1, 0.82, 0.55, 0.7))
 		elif o.type == "torch":
-			if randf() < 0.5: FX.add({x = o.x + randf_range(-5, 5), y = o.y - 62, vx = randf_range(-10, 10), vy = randf_range(-90, -50), life = randf_range(0.3, 0.6), size = randf_range(3, 6), color = U.pick(["#ffb02a", "#ff6a1a", "#ffe08a"]), drag = 1.0})
+			if randf() < 0.5: FX.add({x = o.x + randf_range(-5, 5), y = o.y, z = 62, vx = randf_range(-10, 10), vy = randf_range(-90, -50), life = randf_range(0.3, 0.6), size = randf_range(3, 6), color = U.pick(["#ffb02a", "#ff6a1a", "#ffe08a"]), drag = 1.0})
 		elif o.type == "fountain":
-			if randf() < 0.4: FX.add({x = o.x + randf_range(-8, 8), y = o.y - 80, vx = randf_range(-40, 40), vy = randf_range(-80, -30), grav = 300.0, life = 0.6, size = 2.5, color = "rgba(160,220,255,0.8)", add = false, drag = 0.5})
+			if randf() < 0.4: FX.add({x = o.x + randf_range(-8, 8), y = o.y, z = 80, vx = randf_range(-40, 40), vy = randf_range(-80, -30), grav = 300.0, life = 0.6, size = 2.5, color = "rgba(160,220,255,0.8)", add = false, drag = 0.5})
 		if o.has("fuse"):
 			var k: float = 1 - o.fuse / o.fuseMax
 			var blink := sin(t * (8 + k * 30)) > 0
@@ -1303,7 +1508,8 @@ const PROJ_COL := {stone = "#bbb0a0", nail = "#e0e8f0", pellet = "#ffcf8a", curd
 
 func _draw_proj(pen: Pen, p, additive: bool) -> void:
 	var c: Color = U.col(p.color) if p.color is String and p.color.begins_with("#") else Color.WHITE
-	var sp := proj(p.x, p.y, p.z)
+	var pz: float = p.z * FX.ZK
+	var sp := proj(p.x, p.y, pz)
 	var r: float = p.r * pxs
 	pen.base = Transform2D.IDENTITY; pen.reset()
 	if additive:
@@ -1312,7 +1518,7 @@ func _draw_proj(pen: Pen, p, additive: bool) -> void:
 				var a: float = float(i) / p.trail.size()
 				var q0: Vector2 = p.trail[i - 1]
 				var q1: Vector2 = p.trail[i]
-				pen.line(proj(q0.x, q0.y, p.z).x, proj(q0.x, q0.y, p.z).y, proj(q1.x, q1.y, p.z).x, proj(q1.x, q1.y, p.z).y, Color(c, a * 0.55), maxf(1, r * (1.3 if p.charged else 1.6) * a))
+				pen.line(proj(q0.x, q0.y, pz).x, proj(q0.x, q0.y, pz).y, proj(q1.x, q1.y, pz).x, proj(q1.x, q1.y, pz).y, Color(c, a * 0.55), maxf(1, r * (1.3 if p.charged else 1.6) * a))
 		if p.team == "enemy" and not (p.kind in ["mixer", "cartp", "axe", "wheelp"]): pen.glow(sp.x, sp.y, r * 2.6, Color(1, 0.24, 0.35, 0.55))
 		match p.kind:
 			"charged":
@@ -1330,8 +1536,8 @@ func _draw_proj(pen: Pen, p, additive: bool) -> void:
 		var ang := base_xf.basis_xform(Vector2(p.vx, p.vy)).angle()
 		match p.kind:
 			"wheelp", "mixer":
-				var rr := (32.0 if p.kind == "wheelp" else 38.0) * pxs
-				var c2 := proj(p.x, p.y, 30 if p.kind == "wheelp" else p.z + 30)
+				var rr := (maxf(32.0, p.r * 1.25) if p.kind == "wheelp" else 38.0) * pxs
+				var c2 := proj(p.x, p.y, maxf(30.0, p.r * 1.2) if p.kind == "wheelp" else p.z + 30)
 				pen.circ(c2.x, c2.y, rr, col); pen.circ(c2.x, c2.y, rr * 0.75, col.lightened(0.25))
 				pen.line(c2.x - cos(p.t * 12) * rr, c2.y - sin(p.t * 12) * rr, c2.x + cos(p.t * 12) * rr, c2.y + sin(p.t * 12) * rr, col.darkened(0.4), 3)
 			"cartp":
@@ -1369,7 +1575,7 @@ func _draw_lob(pen: Pen, l: Dictionary) -> void:
 	var k: float = l.t / l.T
 	var x := lerpf(l.x0, l.x1, k)
 	var y := lerpf(l.y0, l.y1, k)
-	var sp := proj(x, y, sin(k * PI) * 200 + 10)
+	var sp := proj(x, y, (1.0 - k) * l.get("h0", 30.0) * FX.ZK + sin(k * PI) * 200 + 6)
 	var col := "#1a1028"
 	match l.kind:
 		"brick": col = "#c0583a"
@@ -1377,6 +1583,8 @@ func _draw_lob(pen: Pen, l: Dictionary) -> void:
 		"curd": col = "#fff8e0"
 		"carp": col = "#e8a040"
 		"tortello": col = "#f0d890"
+		"cotechino": col = "#d06a7a"
+		"acid": col = "#3ad87a"
 	pen.base = Transform2D.IDENTITY; pen.reset()
 	pen.ell(sp.x, sp.y, 13 * pxs, 10 * pxs, col, l.t * 8)
 	pen.base = base_xf; pen.reset()

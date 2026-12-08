@@ -151,8 +151,11 @@ func _super_banner() -> void:
 	pen.poly(pts, Color(0.03, 0.02, 0.055, 0.82))
 	pts.append(pts[0])
 	pen.polyline(pts, b.col, 4 * u)
-	pen.text(b.name, off + W / 2, y - 4 * u, 44 * u, b.col, 0, "#000", 8 * u, true)
-	pen.text("SUPER · " + b.sub, off + W / 2, y + 26 * u, 15 * u, "#e8dcc0")
+	var fs := 44 * u
+	var tw := pen.text_w(b.name, fs)
+	if tw > W * 0.9: fs *= W * 0.9 / tw
+	pen.text(b.name, off + W / 2, y - 4 * u, fs, b.col, 0, "#000", 8 * u, true)
+	pen.text("SUPER · " + b.sub, off + W / 2, y + 26 * u, 15 * u, b.get("col2", "#e8dcc0"))
 	pen.alpha = 1
 
 func _panel(p, x: float, y: float) -> void:
@@ -442,12 +445,18 @@ func _arms(m: Dictionary) -> void:
 		_tn("Effetti", cx, py + 420 * u, 16, "#ffe9a0", -1, true, true)
 		var ef: Array = G.weapon_effects(w, m.kind)
 		for i in ef.size(): _tn("• " + ef[i], cx + 10 * u, py + 450 * u + i * 24 * u, 15, "#e8dcc0", -1)
-		if mel and Supers.S.has(w.id):
-			var y := py + 450 * u + 7 * 24 * u + 10 * u
-			pen.rrect(cx, y - 18 * u, cw, 76 * u, 10 * u, U.col(w.color, 0.15))
-			_tn("SUPER: " + Supers.S[w.id].name, cx + 14 * u, y, 17, w.glow, -1, true, true)
-			var sl := pen.wrap(G.SUPER_DESC.get(w.id, ""), 14 * u, cw - 28 * u)
-			for i in sl.size(): _tn(sl[i], cx + 14 * u, y + 24 * u + i * 19 * u, 14, "#e8dcc0", -1)
+		# la super dipende dalla coppia: arma scelta + l'altra arma che hai in uso
+		var mid: String = w.id if mel else p.melee.id
+		var rid: String = p.ranged.id if mel else w.id
+		if Supers.S.has(mid):
+			var y := py + 450 * u + 7 * 24 * u + 4 * u
+			var sl := pen.wrap(Supers.combo_desc(mid, rid), 13 * u, cw - 28 * u)
+			var hb := 32 * u + sl.size() * 17 * u
+			pen.rrect(cx, y - 18 * u, cw, hb, 10 * u, U.col(w.color, 0.15))
+			var mw: Dictionary = p.melee if not mel else w
+			_tn("SUPER: " + Supers.combo_name(mid, rid), cx + 14 * u, y, 16, mw.get("glow", "#ffe9a0"), -1, true, true)
+			_tn("con " + (p.ranged.name if mel else p.melee.name), cx + cw - 14 * u, y, 13, "#c8b890", 1, false, true)
+			for i in sl.size(): _tn(sl[i], cx + 14 * u, y + 22 * u + i * 17 * u, 13, "#e8dcc0", -1)
 	_tn("▲ ▼ scegli  ·  A / INVIO / clic equipaggia  ·  B / ESC esci", W / 2, py + ph - 22 * u, 15, "#aaaaaa")
 	if m.get("ok", 0.0) > 0:
 		pen.alpha = m.ok / 0.6; _tn("Equipaggiata!", ix, iy + 150 * u, 40, "#7fffd8", 0, true, true); pen.alpha = 1

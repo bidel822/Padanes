@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://f86kcny4pqv6"
+uid="uid://cs58t1h825d08"
 path="res://.godot/imported/pescatore_normal_3.webp-403590ee04662ecfc6ddb5030fe44445.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "dcd044c1688a991e106ed14ae3a82003"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

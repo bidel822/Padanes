@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8d5066hw80jm"
+uid="uid://crclshum3ii23"
 path="res://.godot/imported/ballerini_color_7.webp-36ff657118da16029ce1ef7cac35d3f1.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "a7f16f054e585c3463d7b355604d6a86"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

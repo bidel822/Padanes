@@ -155,6 +155,26 @@ var SECRET_ZONE = {
 
 var FISH_COLS = ['#9ab8c8', '#e8a040', '#8ac06a', '#c8c8d8', '#d86a4a']
 var DIFF = { hp = 1.1, dmg = 0.95, bossHp = 1.1 }
+# colpi caricati: uno per arma (nome sullo schermo, spiegazione nella scheda dell'arma)
+var CHARGED := {
+	badile = ["PALATA SISMICA!", "badilata a terra che apre una crepa in avanti"],
+	forcone = ["INFILZATA!", "scatto in avanti che trapassa tutta la fila"],
+	falce = ["TURBINE DELLA BASSA!", "rotazione completa con onda tagliente"],
+	mestolo = ["POLENTATA!", "schianto che lascia una pozza di polenta: rallenta"],
+	motosega = ["TRITACARNE!", "un secondo di tagli continui davanti a te"],
+	remo = ["DOPPIA VOGATA!", "due ampie remate avanti e indietro che spazzano via"],
+	mannaia = ["SQUARTATA!", "balzo in avanti e colpo che fa sanguinare l'area"],
+	spino = ["CAGLIATA ESPLOSIVA!", "frullata con schizzi di cagliata tutto intorno: rallenta"],
+	fisarmonica = ["ONDA DEL LISCIO!", "tre onde sonore che respingono lontano"],
+	fionda = ["MASSO!", "un sasso enorme che trapassa e scaraventa via"],
+	sparachiodi = ["RAFFICA!", "quattordici chiodi in mezzo secondo"],
+	doppietta = ["DOPPIA CANNA!", "due rosate larghissime, rinculo violento"],
+	cotechini = ["BOMBARDAMENTO!", "tre cotechini a parabola che esplodono sul bersaglio"],
+	balestra = ["DARDO PASSANTE!", "un dardo che attraversa tutta la stanza"],
+	verderame = ["NUBE DI VERDERAME!", "una nube velenosa che resta sul bersaglio"],
+	lanciaforme = ["FORMA STAGIONATA!", "una forma gigante che travolge tutto"],
+	tromba = ["FANFARA!", "dieci note a ventaglio che inseguono i nemici"],
+}
 var CHARGE_DELAY = 0.3
 var CHARGE_T = 2.0
 

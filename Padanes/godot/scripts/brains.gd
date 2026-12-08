@@ -276,7 +276,7 @@ func _jump_slam(b, a: Dictionary, t, n: int, cyc: float, wind: float, air: float
 func pol_raffica(b, _dt, a, t) -> void:
 	b.face = U.ang_to(b, t)
 	for _k in due(a, 0.5, 0.4 if b.phase > 1 else 0.45, 4 if b.phase > 1 else 3):
-		spread(b.x, b.y - 50, U.ang_to(b, t), 5 if b.phase > 1 else 3, 0.6, 360, 9, {kind = "bullet", color = "#5ab0ff"})
+		spread(b.x, b.y, U.ang_to(b, t), 5 if b.phase > 1 else 3, 0.6, 360, 9, {z = 50, kind = "bullet", color = "#5ab0ff"})
 		Sfx.play("shoot")
 	if a.t < 0.4: b.windup = true
 func pol_fischietto(b, _dt, a, _t) -> void:
@@ -284,7 +284,7 @@ func pol_fischietto(b, _dt, a, _t) -> void:
 	for _k in due(a, 0.5, 1, 1):
 		Sfx.play("whistle"); b.say("FIIIIII!")
 		summon(b, ["cane"], 3 if G.players.size() > 1 else 2)
-		radial(b.x, b.y - 40, 12, 260, 8, randf(), {kind = "bullet", color = "#ff4a4a"})
+		radial(b.x, b.y, 12, 260, 8, randf(), {z = 40, kind = "bullet", color = "#ff4a4a"})
 func pol_manganello(b, dt, a, t) -> void:
 	if a.t < 0.55: boss_chase(b, dt, t, 110)
 	for _k in due(a, 0.55, 1, 1): hz({type = "circle", x = b.x + cos(b.face) * 40, y = b.y + sin(b.face) * 40, r = 115, delay = 0.65, dmg = 16, color = "#5ab0ff"})
@@ -294,14 +294,14 @@ func pol_manganello(b, dt, a, t) -> void:
 func pol_spirale(b, _dt, a, _t) -> void:
 	b.windup = true
 	for k in due(a, 0.2, 0.09, 26):
-		for s in [0.0, PI]: G.enemy_shot(b.x, b.y - 40, k * 0.33 + s, 330, 9, {kind = "bullet", color = "#ff4a4a" if k % 2 else "#5ab0ff"})
+		for s in [0.0, PI]: G.enemy_shot(b.x, b.y, k * 0.33 + s, 330, 9, {z = 40, kind = "bullet", color = "#ff4a4a" if k % 2 else "#5ab0ff"})
 
 # ---------- umarell ----------
 func uma_mattoni(b, _dt, a, t) -> void:
 	b.windup = a.t < 0.3
 	for k in due(a, 0.3, 0.16, 9 if b.phase > 1 else 6):
 		var tg = alive_pick(t)
-		G.lob(b.x, b.y - 60, tg.x + (randf_range(-140, 140) if k else 0.0), tg.y + (randf_range(-120, 120) if k else 0.0), 0.95, 48, 12, "brick", "#d0603a")
+		G.lob(b.x, b.y, tg.x + (randf_range(-140, 140) if k else 0.0), tg.y + (randf_range(-120, 120) if k else 0.0), 0.95, 48, 12, "brick", "#d0603a", 60)
 func uma_betoniera(b, _dt, a, t) -> void:
 	for _k in due(a, 0.2, 0.8, 2 if b.phase > 1 else 1):
 		var R = G.room
@@ -310,7 +310,7 @@ func uma_betoniera(b, _dt, a, t) -> void:
 func uma_commento(b, _dt, a, _t) -> void:
 	b.windup = a.t < 0.4
 	for k in due(a, 0.4, 0.45, 4 if b.phase > 1 else 3):
-		radial(b.x, b.y - 60, 15 if b.phase > 1 else 11, 220, 8, k * 0.2, {kind = "word", color = "#fff4d0"})
+		radial(b.x, b.y, 15 if b.phase > 1 else 11, 220, 8, k * 0.2, {z = 60, kind = "word", color = "#fff4d0"})
 		Sfx.play("eshoot")
 	if a.t < 0.1 and b.speech == null: b.say(U.pick(D.BOSS_LINES.umarell))
 func uma_bastone(b, _dt, a, _t) -> void:
@@ -357,7 +357,7 @@ func gio_onda(b, dt, a, _t) -> void:
 func gua_fucile(b, _dt, a, t) -> void:
 	b.windup = true
 	_aimed_line(b, a, t, 4 if b.phase > 1 else 3, 0.9, 0.7, 0.45, 1500, 18, 50, "#ff2a2a", func():
-		G.enemy_shot(b.x + cos(a.ang) * 50, b.y - 50 + sin(a.ang) * 50, a.ang, 1500, 20, {kind = "bullet", color = "#ffe14a", r = 8})
+		G.enemy_shot(b.x + cos(a.ang) * 50, b.y + sin(a.ang) * 50, a.ang, 1500, 20, {z = 50, kind = "bullet", color = "#ffe14a", r = 8})
 		Sfx.play("shotgun")
 		FX.kick(6)
 	)
@@ -374,7 +374,7 @@ func gua_ascia(b, _dt, a, t) -> void:
 	b.windup = a.t < 0.4
 	for k in due(a, 0.4, 0.5, 2 if b.phase > 1 else 1):
 		var an := U.ang_to(b, t) + (0.5 if k else 0.0)
-		G.add_proj(Proj.new({x = b.x, y = b.y - 40, vx = cos(an) * 700, vy = sin(an) * 700, r = 18, dmg = 16, team = "enemy", life = 3, kind = "axe", color = "#ccd", boomerang = b, pierce = 99, noWall = true}))
+		G.add_proj(Proj.new({x = b.x, y = b.y, z = 40, vx = cos(an) * 700, vy = sin(an) * 700, r = 18, dmg = 16, team = "enemy", life = 3, kind = "axe", color = "#ccd", boomerang = b, pierce = 99, noWall = true}))
 func gua_pigne(_b, _dt, a, _t) -> void:
 	var R = G.room
 	for _k in due(a, 0.2, 0.08, 22): hz({type = "circle", x = randf_range(R.x0 + 60, R.x1 - 60), y = randf_range(R.y0 + 60, R.y1 - 60), r = 50, delay = 0.9, dmg = 12, color = "#a07a3a", kind = "cone"})
@@ -384,7 +384,7 @@ func pes_pescata(b, _dt, a, t) -> void:
 	b.face = U.ang_to(b, t)
 	b.windup = a.t < 0.35
 	for _k in due(a, 0.35, 0.45, 4 if b.phase > 1 else 3):
-		spread(b.x, b.y - 60, U.ang_to(b, t), 7 if b.phase > 1 else 5, 0.9, 400, 11, {kind = "fish", color = U.pick(D.FISH_COLS), r = 12})
+		spread(b.x, b.y, U.ang_to(b, t), 7 if b.phase > 1 else 5, 0.9, 400, 11, {z = 60, kind = "fish", color = U.pick(D.FISH_COLS), r = 12})
 		Sfx.play("eshoot")
 func pes_carpa(b, _dt, a, t) -> void:
 	b.windup = a.t < 0.3
@@ -392,9 +392,9 @@ func pes_carpa(b, _dt, a, t) -> void:
 		var p = alive_pick(t)
 		var tx: float = p.x + (randf_range(-150, 150) if k else 0.0)
 		var ty: float = p.y + (randf_range(-110, 110) if k else 0.0)
-		G.lob(b.x, b.y - 90, tx, ty, 0.95, 75, 17, "carp", "#e8a040")
+		G.lob(b.x, b.y, tx, ty, 0.95, 75, 17, "carp", "#e8a040", 90)
 		G.later(0.95, func():
-			radial(tx, ty - 20, 6, 260, 8, randf(), {kind = "fish", color = U.pick(D.FISH_COLS), r = 10})
+			radial(tx, ty, 6, 260, 8, randf(), {z = 20, kind = "fish", color = U.pick(D.FISH_COLS), r = 10})
 			FXS.play("splash", tx, ty, {add = false, scale = 1.1, speed = 1.6})
 			Sfx.play("splash")
 		)
@@ -402,7 +402,7 @@ func pes_carpa(b, _dt, a, t) -> void:
 func pes_lenza(b, _dt, a, t) -> void:
 	_aimed_line(b, a, t, 3 if b.phase > 1 else 2, 1.0, 0.7, 0.4, 820, 34, 40, "#c8e8ff", func():
 		hz({type = "line", kind = "lenza", x = b.x, y = b.y - 40, ang = a.ang, len = 820, w = 34, delay = 0, dur = 0.15, dmg = 15, color = "#e8f4ff", pull = b})
-		G.add_proj(Proj.new({x = b.x, y = b.y - 18, vx = cos(a.ang) * 1800, vy = sin(a.ang) * 1800, r = 10, dmg = 0, team = "enemy", life = 0.45, kind = "hook", color = "#c8d8e8", z = 22, pierce = 99}))
+		G.add_proj(Proj.new({x = b.x, y = b.y, vx = cos(a.ang) * 1800, vy = sin(a.ang) * 1800, r = 10, dmg = 0, team = "enemy", life = 0.45, kind = "hook", color = "#c8d8e8", z = 22, pierce = 99}))
 		Sfx.play("swing2")
 		FX.kick(4)
 	)
@@ -423,7 +423,7 @@ func pes_pioggia(b, _dt, a, _t) -> void:
 func pes_mulinello(b, _dt, a, _t) -> void:
 	b.windup = true
 	for k in due(a, 0.2, 0.1, 22):
-		for s in 3: G.enemy_shot(b.x, b.y - 50, k * 0.38 + s * TAU / 3, 300, 9, {kind = "fish", color = U.pick(D.FISH_COLS), r = 10})
+		for s in 3: G.enemy_shot(b.x, b.y, k * 0.38 + s * TAU / 3, 300, 9, {z = 50, kind = "fish", color = U.pick(D.FISH_COLS), r = 10})
 
 # ---------- cassiera ----------
 func cas_scanner(b, _dt, a, _t) -> void:
@@ -435,7 +435,7 @@ func cas_scanner(b, _dt, a, _t) -> void:
 func cas_prodotti(b, _dt, a, t) -> void:
 	b.face = U.ang_to(b, t)
 	for _k in due(a, 0.3, 0.45, 4):
-		spread(b.x, b.y - 50, U.ang_to(b, t), 9 if b.phase > 1 else 7, 1.0, 380, 10, {kind = U.pick(["can", "bottle", "tomato"]), color = "#ff4040"})
+		spread(b.x, b.y, U.ang_to(b, t), 9 if b.phase > 1 else 7, 1.0, 380, 10, {z = 50, kind = U.pick(["can", "bottle", "tomato"]), color = "#ff4040"})
 		Sfx.play("eshoot")
 func cas_carrelli(b, _dt, a, t) -> void:
 	for _k in due(a, 0.2, 0.5, 4 if b.phase > 1 else 3):
@@ -446,7 +446,7 @@ func cas_offerta(b, _dt, a, _t) -> void:
 	b.windup = a.t < 0.5
 	if a.t < 0.05: b.say("OFFERTA SPECIALE!")
 	for k in due(a, 0.5, 0.4, 4):
-		radial(b.x, b.y - 40, 20, 260, 9, k * 0.16, {kind = "coupon", color = "#ffe14a"})
+		radial(b.x, b.y, 20, 260, 9, k * 0.16, {z = 40, kind = "coupon", color = "#ffe14a"})
 		Sfx.play("coin")
 func cas_clienti(b, _dt, a, _t) -> void:
 	for _k in due(a, 0.3, 1, 1):
@@ -470,7 +470,7 @@ func pol2_inchiostro(b, _dt, a, t) -> void:
 		var p = alive_pick(t)
 		var tx: float = p.x + (randf_range(-200, 200) if k else 0.0)
 		var ty: float = p.y + (randf_range(-160, 160) if k else 0.0)
-		G.lob(b.x, b.y - 60, tx, ty, 0.9, 0, 0, "ink", "#222")
+		G.lob(b.x, b.y, tx, ty, 0.9, 0, 0, "ink", "#222", 60)
 		G.later(0.9, func(): hz({type = "circle", x = tx, y = ty, r = 70, delay = 0, dur = 4.5, tick = 0.6, dmg = 7, color = "#2a1a3a", kind = "ink"}))
 func pol2_fischio(b, _dt, a, _t) -> void:
 	for _k in due(a, 0.3, 1, 1):
@@ -481,7 +481,7 @@ func pol2_fischio(b, _dt, a, _t) -> void:
 func pol2_spruzzo(b, _dt, a, _t) -> void:
 	var n := 3 if b.phase > 1 else 2
 	for k in due(a, 0.2, 0.08, 32):
-		for s in n: G.enemy_shot(b.x, b.y - 30, k * 0.27 + s * TAU / n, 300, 9, {kind = "drop", color = "#7ae8ff"})
+		for s in n: G.enemy_shot(b.x, b.y, k * 0.27 + s * TAU / n, 300, 9, {z = 30, kind = "drop", color = "#7ae8ff"})
 
 # ---------- casaro ----------
 func csr_forme(b, _dt, a, t) -> void:
@@ -502,7 +502,7 @@ func csr_spino(b, _dt, a, _t) -> void:
 	b.windup = a.t < 0.5
 	if a.t < 0.05: b.say("Spino, spino, spino!")
 	for k in due(a, 0.5, 0.4, 4 if b.phase > 1 else 3):
-		radial(b.x, b.y - 50, 16 if b.phase > 1 else 12, 270, 9, k * 0.2, {kind = "curd", color = "#fff8e0"})
+		radial(b.x, b.y, 16 if b.phase > 1 else 12, 270, 9, k * 0.2, {z = 50, kind = "curd", color = "#fff8e0"})
 		hz({type = "ring", x = b.x, y = b.y, spd = 380, maxR = 520, w = 28, dmg = 11, color = "#ffe9a0"})
 		Sfx.play("eshoot")
 func csr_siero(b, _dt, a, t) -> void:
@@ -510,7 +510,7 @@ func csr_siero(b, _dt, a, t) -> void:
 		var p = alive_pick(t)
 		var tx: float = p.x + (randf_range(-200, 200) if k else 0.0)
 		var ty: float = p.y + (randf_range(-150, 150) if k else 0.0)
-		G.lob(b.x, b.y - 60, tx, ty, 0.85, 0, 0, "curd", "#fff8e0")
+		G.lob(b.x, b.y, tx, ty, 0.85, 0, 0, "curd", "#fff8e0", 60)
 		G.later(0.85, func(): hz({type = "circle", kind = "puddle", x = tx, y = ty, r = 68, delay = 0, dur = 4, tick = 0.6, dmg = 7, color = "#e8e0a0"}))
 func csr_garzoni(b, _dt, a, _t) -> void:
 	for _k in due(a, 0.3, 1, 1):
@@ -526,7 +526,7 @@ func lis_note(b, _dt, a, _t) -> void:
 	if a.t < 0.05: b.say("Maestro, musica!")
 	var arms := 5 if b.phase > 2 else (4 if b.phase > 1 else 3)
 	for k in due(a, 0.2, 0.1, 26):
-		for s in arms: G.enemy_shot(b.x, b.y - 50, k * 0.25 + s * TAU / arms, 270, 10, {kind = "note", color = ["#ff8ae0", "#8ad8ff", "#ffe14a"][s % 3]})
+		for s in arms: G.enemy_shot(b.x, b.y, k * 0.25 + s * TAU / arms, 270, 10, {z = 50, kind = "note", color = ["#ff8ae0", "#8ad8ff", "#ffe14a"][s % 3]})
 func lis_mazurka(b, _dt, a, _t) -> void:
 	b.windup = a.t < 0.4
 	if a.t < 0.05: b.say("E una mazurka!")
@@ -551,7 +551,7 @@ func lis_discoteca(b, _dt, a, _t) -> void:
 func lis_finale(b, _dt, a, _t) -> void:
 	b.windup = true
 	if a.t < 0.05: b.say("GRAN FINALE!")
-	for k in due(a, 0.3, 0.35, 6): radial(b.x, b.y - 50, 22, 240 + k * 15, 10, k * 0.14, {kind = "note", color = "#ff8ae0" if k % 2 else "#8ad8ff"})
+	for k in due(a, 0.3, 0.35, 6): radial(b.x, b.y, 22, 240 + k * 15, 10, k * 0.14, {z = 50, kind = "note", color = "#ff8ae0" if k % 2 else "#8ad8ff"})
 
 # ---------- verro ----------
 func ver_fango(b, _dt, a, t) -> void:
@@ -560,14 +560,14 @@ func ver_fango(b, _dt, a, t) -> void:
 		var p = alive_pick(t)
 		var tx: float = p.x + (randf_range(-220, 220) if k else 0.0)
 		var ty: float = p.y + (randf_range(-160, 160) if k else 0.0)
-		G.lob(b.x, b.y - 60, tx, ty, 0.9, 0, 0, "mud", "#6a4a2a")
+		G.lob(b.x, b.y, tx, ty, 0.9, 0, 0, "mud", "#6a4a2a", 60)
 		G.later(0.9, func(): hz({type = "circle", kind = "puddle", x = tx, y = ty, r = 70, delay = 0, dur = 4.0, tick = 0.6, dmg = 7, color = "#7a5a2a"}))
 func ver_grugnito(b, _dt, a, _t) -> void:
 	b.windup = a.t < 0.6
 	if a.t < 0.05: b.say("GRUUUUNF!")
 	for k in due(a, 0.6, 0.45, 3 if b.phase > 2 else 2):
 		hz({type = "ring", x = b.x, y = b.y, spd = 400, maxR = 750, w = 34, dmg = 13, color = "#9fff6a"})
-		radial(b.x, b.y - 50, 18 if b.phase > 1 else 12, 250, 9, k * 0.18, {kind = "spore", color = "#9fff6a"})
+		radial(b.x, b.y, 18 if b.phase > 1 else 12, 250, 9, k * 0.18, {z = 50, kind = "spore", color = "#9fff6a"})
 		FX.kick(10)
 		Sfx.play("boom")
 func ver_porcellini(b, _dt, a, _t) -> void:
@@ -585,7 +585,7 @@ func ver_furia(b, _dt, a, _t) -> void:
 	b.windup = true
 	if a.t < 0.05: b.say("OINK OINK OIIIINK!")
 	for k in due(a, 0.2, 0.07, 34):
-		for s in 4: G.enemy_shot(b.x, b.y - 50, k * 0.21 + s * TAU / 4, 300, 9, {kind = "spore", color = "#9fff6a" if k % 2 else "#ff8aa0"})
+		for s in 4: G.enemy_shot(b.x, b.y, k * 0.21 + s * TAU / 4, 300, 9, {z = 50, kind = "spore", color = "#9fff6a" if k % 2 else "#ff8aa0"})
 
 # ---------- sindaco ----------
 func sin_timbro(b, _dt, a, t) -> void:
@@ -596,8 +596,8 @@ func sin_ordinanza(b, _dt, a, _t) -> void:
 	var arms := 5 if b.phase > 2 else (4 if b.phase > 1 else 3)
 	for k in due(a, 0.2, 0.09, 30):
 		for s in arms:
-			G.enemy_shot(b.x, b.y - 50, k * 0.22 + s * TAU / arms, 280, 10, {kind = "paper", color = "#f4efe0"})
-			if b.phase > 2: G.enemy_shot(b.x, b.y - 50, -k * 0.22 + s * TAU / arms, 220, 10, {kind = "paper", color = "#ffd0d0"})
+			G.enemy_shot(b.x, b.y, k * 0.22 + s * TAU / arms, 280, 10, {z = 50, kind = "paper", color = "#f4efe0"})
+			if b.phase > 2: G.enemy_shot(b.x, b.y, -k * 0.22 + s * TAU / arms, 220, 10, {z = 50, kind = "paper", color = "#ffd0d0"})
 func sin_fascia(b, _dt, a, _t) -> void:
 	_beams(b, a, 3 if b.phase > 1 else 2, 36, 15, ["#1a9a4a", "#f4f4f4", "#d81a2a"], 0.95 if b.phase > 2 else 0.7, 3.0, "Per il bene del paese!")
 func sin_consiglio(b, _dt, a, _t) -> void:
@@ -608,9 +608,9 @@ func sin_consiglio(b, _dt, a, _t) -> void:
 func sin_raffica(b, _dt, a, t) -> void:
 	b.face = U.ang_to(b, t)
 	for _k in due(a, 0.3, 0.16, 10):
-		spread(b.x, b.y - 50, U.ang_to(b, t), 3, 0.5, 520, 11, {kind = "stamp", color = "#ff3a3a"})
+		spread(b.x, b.y, U.ang_to(b, t), 3, 0.5, 520, 11, {z = 50, kind = "stamp", color = "#ff3a3a"})
 		Sfx.play("eshoot")
 func sin_emergenza(b, _dt, a, _t) -> void:
 	b.windup = true
 	if a.t < 0.05: b.say("STATO DI EMERGENZA!")
-	for k in due(a, 0.3, 0.4, 6): radial(b.x, b.y - 50, 24, 230 + k * 15, 10, k * 0.13, {kind = "stamp", color = "#ff6a3a"})
+	for k in due(a, 0.3, 0.4, 6): radial(b.x, b.y, 24, 230 + k * 15, 10, k * 0.13, {z = 50, kind = "stamp", color = "#ff6a3a"})

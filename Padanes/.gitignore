@@ -1,0 +1,7 @@
+build/
+godot/.godot/
+__pycache__/
+# istantanee grezze delle prove (tests/*.tscn): restano solo i riepiloghi
+godot/shots/c_*
+godot/shots/s_*
+godot/shots/k_*

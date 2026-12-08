@@ -33,12 +33,12 @@ func update(dt: float) -> void:
 		if speech.t <= 0: speech = null
 	if burnT > 0:
 		burnT -= dt; hp -= burnDps * dt
-		if randf() < 0.3: FX.add({x = x + randf_range(-20, 20), y = y - randf_range(10, 60), vy = -60.0, life = 0.4, size = 5.0, color = "#ff8a2a"})
+		if randf() < 0.3: FX.add({x = x + randf_range(-20, 20), y = y, z = randf_range(10, 60), vy = -60.0, life = 0.4, size = 5.0, color = "#ff8a2a"})
 	if hp <= 0:
 		G.kill_boss(self); return
 	var thresholds := [0.66, 0.33] if id in ["sindaco", "verro", "liscio"] else [0.5]
 	if phase - 1 < thresholds.size() and hp < maxHp * thresholds[phase - 1]:
-		phase += 1; say(U.pick(D.BOSS_LINES[id])); FX.kick(14); FX.shock(x, y - 30, 1400, 1.4, 0.9); FX.ring(x, y - 30, 300, "#ff3a3a", 0.6, 12)
+		phase += 1; say(U.pick(D.BOSS_LINES[id])); FX.kick(14); FX.shock(x, y - 30, 1400, 1.4, 0.9); FX.ring_z(30, x, y, 300, "#ff3a3a", 0.6, 12)
 		Sfx.play("whistle"); next = 0.6
 		for p in G.players:
 			if p.alive and U.dist(p, self) < 220:

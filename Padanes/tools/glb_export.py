@@ -112,6 +112,9 @@ def simplify_material(m):
 
 
 # ------------------------------------------------------------------ animazioni
+CYCLIC = {'idle', 'walk', 'run', 'move', 'spin', 'down'}
+
+
 def bake_anims(pivots, anims, pose_fn):
     """pivots: lista di oggetti empty; anims: {nome: n_pose}; pose_fn(nome, i, n) mette in posa.
     Ogni animazione diventa una traccia NLA col proprio nome su ogni perno (l'esportatore le unisce)."""
@@ -119,7 +122,11 @@ def bake_anims(pivots, anims, pose_fn):
     bpy.context.preferences.edit.keyframe_new_handle_type = 'AUTO'
     scn = bpy.context.scene
     for name, n in anims.items():
-        frames = [(i, 1 + i * FPP) for i in range(n)] + [(0, 1 + n * FPP)]
+        # i cicli (camminata, corsa, attesa...) tornano alla prima posa; le azioni (carica, colpo,
+        # scatto) finiscono sull'ultima e lì restano
+        frames = [(i, 1 + i * FPP) for i in range(n)]
+        if name in CYCLIC:
+            frames.append((0, 1 + n * FPP))
         for i, f in frames:
             pose_fn(name, i, n)
             bpy.context.view_layer.update()

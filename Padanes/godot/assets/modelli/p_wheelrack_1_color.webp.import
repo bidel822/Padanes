@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bi4ngdyrnbaqh"
+uid="uid://dapnxoll6mb67"
 path="res://.godot/imported/p_wheelrack_1_color.webp-59caa74337cf7fd6f524df0766018021.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "629320a0c81b1ff2e6893b36f092f760"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

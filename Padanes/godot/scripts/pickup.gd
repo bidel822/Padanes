@@ -31,7 +31,7 @@ func update(dt: float) -> void:
 			var s := 900.0 if G.roomCleared else 520.0
 			x += cos(a) * s * dt; y += sin(a) * s * dt
 		if best != null and bd < best.r + 10:
-			dead = true; G.add_besi(val); Sfx.play("coin"); FXS.play("besi", x, y, {scale = 0.45, speed = 1.5}); FX.burst(x, y - 10, 4, "#ffd23a", 120, 0.3, 3)
+			dead = true; G.add_besi(val); Sfx.play("coin"); FXS.play("besi", x, y, {scale = 0.45, speed = 1.5}); FX.burst_z(10, x, y, 4, "#ffd23a", 120, 0.3, 3)
 	elif type == "cura":
 		var best2 = null
 		var bd2 := 1e9
@@ -44,7 +44,7 @@ func update(dt: float) -> void:
 			var a2 := U.ang_to(self, best2)
 			x += cos(a2) * 420 * dt; y += sin(a2) * 420 * dt
 		if best2 != null and bd2 < best2.r + r:
-			dead = true; best2.heal(val); Sfx.play("heal"); FX.burst(x, y - 10, 8, "#ff7a8a", 160, 0.4, 3)
+			dead = true; best2.heal(val); Sfx.play("heal"); FX.burst_z(10, x, y, 8, "#ff7a8a", 160, 0.4, 3)
 	else:
 		for p in G.players:
 			if p.alive and U.dist(p, self) < p.r + r:

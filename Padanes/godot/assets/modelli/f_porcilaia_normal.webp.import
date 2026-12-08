@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bk25gfl33cc62"
+uid="uid://djgxl07nsxnw0"
 path="res://.godot/imported/f_porcilaia_normal.webp-546ae46fe7a5e42fa81fb4042f705c04.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "c57f5ab799e8f1dfcf9be76a7e02cc37"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

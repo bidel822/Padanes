@@ -18,6 +18,8 @@ var charged := false
 var boomerang = null
 var bleed := false
 var boomed := false
+var slowHit := 0.0
+var knock := -1.0
 
 func _init(o: Dictionary) -> void:
 	r = 6; z = 22
@@ -48,9 +50,9 @@ func update(dt: float) -> void:
 			var na := cur + clampf(angle_difference(cur, U.ang_to(self, best)), -homing * dt, homing * dt)
 			vx = cos(na) * sp; vy = sin(na) * sp
 	x += vx * dt; y += vy * dt
-	trail.append(Vector2(x, y - z))
+	trail.append(Vector2(x, y))   # la quota la mette chi disegna (z)
 	if trail.size() > (16 if charged else 10): trail.pop_front()
-	if charged and randf() < dt * 60: FX.add({x = x + randf_range(-8, 8), y = y - z + randf_range(-8, 8), vx = randf_range(-60, 60) - vx * 0.1, vy = randf_range(-60, 60) - vy * 0.1, life = randf_range(0.25, 0.45), size = randf_range(2, 5), color = color, type = "spark"})
+	if charged and randf() < dt * 60: FX.add({x = x + randf_range(-8, 8), y = y + randf_range(-8, 8), z = z, vx = randf_range(-60, 60) - vx * 0.1, vy = randf_range(-60, 60) - vy * 0.1, life = randf_range(0.25, 0.45), size = randf_range(2, 5), color = color, type = "spark"})
 	if life <= 0: dead = true
 	var R = G.room
 	if team == "player":
@@ -61,10 +63,10 @@ func update(dt: float) -> void:
 				dead = true; return
 			pierce -= 1
 			if pierce < 0:
-				dead = true; FX.burst(x, y - z, 5, color, 160, 0.25, 3, {type = "spark"}); return
+				dead = true; FX.burst_z(z, x, y, 5, color, 160, 0.25, 3, {type = "spark"}); return
 	if not noWall:
 		if x < R.x0 or x > R.x1 or y < R.y0 - 20 or y > R.y1 or U.point_in_obstacle(x, y, R.obstacles, true) != null:
-			dead = true; FX.burst(x, y - z, 5, color, 160, 0.25, 3, {type = "spark"})
+			dead = true; FX.burst_z(z, x, y, 5, color, 160, 0.25, 3, {type = "spark"})
 	elif x < R.x0 - 200 or x > R.x1 + 200: dead = true
 	if dead: return
 	if team == "player":
@@ -72,8 +74,8 @@ func update(dt: float) -> void:
 			if hit.has(e): continue
 			if U.dist(self, e) < r + e.r:
 				hit[e] = true
-				G.damage_enemy(e, dmg, owner, {ang = atan2(vy, vx), knock = 60 if kind == "pellet" or kind == "acidp" else 140, ranged = true, poison = poison})
-				FX.burst(x, y - z, 6, color, 200, 0.25, 3, {type = "spark"})
+				G.damage_enemy(e, dmg, owner, {ang = atan2(vy, vx), knock = knock if knock >= 0.0 else (60.0 if kind == "pellet" or kind == "acidp" else 140.0), ranged = true, poison = poison, slow = slowHit})
+				FX.burst_z(z, x, y, 6, color, 200, 0.25, 3, {type = "spark"})
 				pierce -= 1
 				if pierce < 0:
 					dead = true; return

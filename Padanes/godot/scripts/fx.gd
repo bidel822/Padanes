@@ -7,6 +7,10 @@ var shake := 0.0
 var hitstop := 0.0
 var flash := 0.0
 var flashColor := "#fff"
+# quota (unità di gioco) delle particelle create da burst_z/ring_z; ZK porta le altezze pensate per gli
+# sprite del gioco 2D (personaggio alto ~57) sui modelli 3D (alti ~84)
+var _z := -1.0
+const ZK := 1.45
 
 func clear() -> void:
 	parts.clear(); texts.clear(); shocks.clear(); shake = 0.0; hitstop = 0.0
@@ -20,6 +24,7 @@ func add(p: Dictionary) -> Dictionary:
 	if not p.has("grav"): p.grav = 0.0
 	if not p.has("type"): p.type = "dot"
 	if not p.has("add"): p.add = true
+	if _z >= 0.0 and not p.has("z"): p.z = _z
 	if parts.size() < 1600: parts.append(p)
 	return p
 
@@ -32,6 +37,13 @@ func burst(x: float, y: float, n: int, color, spd := 220.0, life := 0.5, size :=
 		else: a = randf_range(0, TAU)
 		var s := randf_range(spd * 0.3, spd)
 		add({x = x, y = y, vx = cos(a) * s, vy = sin(a) * s, life = randf_range(life * 0.5, life), size = randf_range(size * 0.5, size), color = color, type = opt.get("type", "dot"), grav = opt.get("grav", 0.0), drag = opt.get("drag", 3.0), add = opt.get("add", true)})
+
+# come burst/ring ma a quota z sopra il punto (x, y) a terra
+func burst_z(z: float, x: float, y: float, n: int, color, spd := 220.0, life := 0.5, size := 3.0, opt := {}) -> void:
+	_z = z; burst(x, y, n, color, spd, life, size, opt); _z = -1.0
+
+func ring_z(z: float, x: float, y: float, r: float, color, life := 0.35, w := 4.0) -> void:
+	_z = z; ring(x, y, r, color, life, w); _z = -1.0
 
 func ring(x: float, y: float, r: float, color, life := 0.35, w := 4.0) -> void:
 	add({x = x, y = y, type = "ring", r0 = 4.0, r1 = r, color = color, life = life, size = w, drag = 0.0})
@@ -76,8 +88,15 @@ func update(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 3)
 
 func draw(pen: Pen, additive: bool) -> void:
+	var b0 := pen.base
+	var lifted := false
 	for p in parts:
 		if p.add != additive: continue
+		# in quota: lo stesso piano del pavimento, sollevato (la camera è ortografica)
+		if p.has("z") and pen.proj.is_valid() and p.type != "sheet":
+			pen.base = Transform2D(b0.x, b0.y, pen.proj.call(0.0, 0.0, maxf(0.0, p.z) * ZK)); pen.reset(); lifted = true
+		elif lifted:
+			pen.base = b0; pen.reset(); lifted = false
 		var t: float = p.life / p.max
 		pen.alpha = minf(1.0, t * 1.5)
 		match p.type:
@@ -96,6 +115,7 @@ func draw(pen: Pen, additive: bool) -> void:
 				pen.alpha = t * 0.5
 				p.draw.call(pen, p, t)
 	pen.alpha = 1.0
+	pen.base = b0; pen.reset()
 
 func draw_texts(pen: Pen) -> void:
 	for t in texts:

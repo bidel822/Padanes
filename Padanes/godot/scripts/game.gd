@@ -4,7 +4,7 @@ extends Node
 #  Coordinate di gioco in "pixel" JS (stanza 1600×1000, 35 px = 1 m): la vista 3D le converte.
 # ============================================================
 # i test automatici (scena tests/smoke.tscn) usano un salvataggio a parte, per non toccare quello del giocatore
-var SAVE_PATH := "user://save_test.json" if OS.get_cmdline_args().has("res://tests/smoke.tscn") else "user://save.json"
+var SAVE_PATH := "user://save_test.json" if " ".join(OS.get_cmdline_args()).contains("res://tests/") else "user://save.json"
 const ROOM_W := 1600.0
 const ROOM_H := 1000.0
 const ROOMS_PER_ZONE := 4
@@ -124,7 +124,7 @@ func spawn_ambient(kind: String, x: float, y: float) -> void:
 		"spore": FX.add({x = x, y = y, vx = randf_range(-10, 10), vy = randf_range(-20, -5), life = randf_range(3, 5), size = randf_range(1.5, 2.5), color = "rgba(160,255,140,0.6)", drag = 0.0, wander = 30.0})
 		"bubble": FX.add({x = x, y = y, vx = randf_range(-6, 6), vy = randf_range(-40, -20), life = randf_range(2, 3.5), size = randf_range(2, 4), color = "rgba(170,240,255,0.55)", drag = 0.0, type = "ring", r0 = 3.0, r1 = 6.0, wander = 20.0})
 		"spark":
-			for i in 8: FX.add({x = x, y = y - 120, vx = randf_range(-120, 120), vy = randf_range(-60, 80), grav = 500.0, life = randf_range(0.4, 0.8), size = 2.0, color = "#e8f4ff", type = "spark", drag = 1.0})
+			for i in 8: FX.add({x = x, y = y, z = 120, vx = randf_range(-120, 120), vy = randf_range(-60, 80), grav = 500.0, life = randf_range(0.4, 0.8), size = 2.0, color = "#e8f4ff", type = "spark", drag = 1.0})
 
 # ============================================================
 #  SALVATAGGIO
@@ -401,7 +401,7 @@ func enter_room() -> void:
 		later(1.2, func():
 			var by := 470.0 if zone.boss == "polpo" else 380.0
 			boss = Boss.new(zone.boss, ROOM_W / 2, by)
-			FX.burst(boss.x, boss.y - 30, 60, zone.accent, 500, 0.9, 6); FX.kick(16); Sfx.play("boom")
+			FX.burst_z(30, boss.x, boss.y, 60, zone.accent, 500, 0.9, 6); FX.kick(16); Sfx.play("boom")
 		)
 		card = {title = info.name, sub = info.title, t = 3.2, max = 3.2, boss = true}
 	else:
@@ -546,7 +546,7 @@ func enter_secret() -> void:
 	Music.set_mode("boss", D.SECRET_ZONE.music)
 	later(0.6, func(): FX.text(ROOM_W / 2, ROOM_H - 160, "Che puzza! Meno male che hai la maschera... (+25% salute)", "#c8ff5a", 22))
 	later(1.3, func():
-		boss = Boss.new("verro", ROOM_W / 2, 400); FX.burst(boss.x, boss.y - 30, 70, "#9fff6a", 520, 1.0, 7); FX.kick(18); Sfx.play("boom")
+		boss = Boss.new("verro", ROOM_W / 2, 400); FX.burst_z(30, boss.x, boss.y, 70, "#9fff6a", 520, 1.0, 7); FX.kick(18); Sfx.play("boom")
 	)
 	var info: Dictionary = D.BOSS_INFO.verro
 	card = {title = info.name, sub = info.title, t = 3.4, max = 3.4, boss = true}
@@ -659,7 +659,7 @@ func damage_prop(o: Dictionary, dmg: float, ang := 0.0, src = null) -> void:
 	if not o.has("hp"): o.hp = BREAKABLE[o.type] * (1 + (run.zone * 0.1 if run != null else 0.0))
 	o.hp -= dmg; o.hitT = 0.25; o.hitAng = ang
 	var h = o._hb
-	FX.burst(h.x, h.y - 20, 5, DEBRIS.get(o.type, "#8a7a6a"), 220, 0.5, 4, {type = "chunk", add = false, grav = 700.0, ang = ang, spread = 1.2})
+	FX.burst_z(20, h.x, h.y, 5, DEBRIS.get(o.type, "#8a7a6a"), 220, 0.5, 4, {type = "chunk", add = false, grav = 700.0, ang = ang, spread = 1.2})
 	Sfx.play("ehit")
 	if o.hp <= 0: break_prop(o)
 
@@ -682,8 +682,8 @@ func update_barrels(d: float) -> void:
 		var k: float = 1 - o.fuse / o.fuseMax
 		if o.beep <= 0:
 			o.beep = 0.08 + o.fuse * 0.16; Sfx.beep(600 + k * 900)
-		if randf() < d * 30: FX.add({x = o.x + randf_range(-6, 6), y = o.y - 46, vx = randf_range(-90, 90), vy = randf_range(-160, -60), grav = 400.0, life = randf_range(0.2, 0.4), size = randf_range(2, 3), color = U.pick(["#ffe08a", "#ffb02a", "#ffffff"]), type = "spark"})
-		if randf() < d * 6: FX.add({x = o.x + randf_range(-5, 5), y = o.y - 48, vx = randf_range(-10, 10), vy = randf_range(-50, -30), life = randf_range(0.6, 1), size = randf_range(8, 12), type = "smoke", color = "#555", add = false})
+		if randf() < d * 30: FX.add({x = o.x + randf_range(-6, 6), y = o.y, z = 46, vx = randf_range(-90, 90), vy = randf_range(-160, -60), grav = 400.0, life = randf_range(0.2, 0.4), size = randf_range(2, 3), color = U.pick(["#ffe08a", "#ffb02a", "#ffffff"]), type = "spark"})
+		if randf() < d * 6: FX.add({x = o.x + randf_range(-5, 5), y = o.y, z = 48, vx = randf_range(-10, 10), vy = randf_range(-50, -30), life = randf_range(0.6, 1), size = randf_range(8, 12), type = "smoke", color = "#555", add = false})
 		if o.fuse <= 0: explode_barrel(o)
 
 func _remove_prop(o: Dictionary) -> void:
@@ -725,12 +725,12 @@ func explode_barrel(o: Dictionary) -> void:
 	})
 	FXS.play("acid" if v == "cloro" or v == "biogas" else "explosion", x, y, {add = false, scale = rad / 70, speed = 1.7})
 	FXS.play("explosion", x, y - 20, {add = true, scale = rad / 95, speed = 2.2, alpha = 0.8})
-	FX.burst(x, y - 30, 40, "#ffb02a", 620, 0.6, 4, {type = "spark"})
-	FX.burst(x, y - 30, 16, col, 520, 1.1, 8, {type = "chunk", add = false, grav = 1000.0})
+	FX.burst_z(30, x, y, 40, "#ffb02a", 620, 0.6, 4, {type = "spark"})
+	FX.burst_z(30, x, y, 16, col, 520, 1.1, 8, {type = "chunk", add = false, grav = 1000.0})
 	for i in 14:
 		var a := randf_range(0, TAU)
 		var dd := randf_range(0, rad * 0.6)
-		FX.add({x = x + cos(a) * dd, y = y - 20 + sin(a) * dd * 0.5, vx = randf_range(-40, 40), vy = randf_range(-110, -40), life = randf_range(1.2, 2.2), size = randf_range(18, 34), type = "smoke", color = U.pick(["#3a3430", "#4a4440", "#2a2624"]), add = false, drag = 1.0})
+		FX.add({x = x + cos(a) * dd, y = y + sin(a) * dd * 0.5, z = 20, vx = randf_range(-40, 40), vy = randf_range(-110, -40), life = randf_range(1.2, 2.2), size = randf_range(18, 34), type = "smoke", color = U.pick(["#3a3430", "#4a4440", "#2a2624"]), add = false, drag = 1.0})
 	for i in 18:
 		var a := randf_range(0, TAU)
 		var dd := randf_range(0, rad * 0.7)
@@ -739,7 +739,7 @@ func explode_barrel(o: Dictionary) -> void:
 		for i in 70:
 			var a := randf_range(-PI, 0)
 			var s := randf_range(300, 900)
-			FX.add({x = x, y = y - 30, vx = cos(a) * s * 0.7, vy = sin(a) * s, grav = 500.0, life = randf_range(0.6, 1.3), size = randf_range(2, 4), color = U.pick(["#ff3a5a", "#3ad8ff", "#ffe14a", "#7aff6a", "#ff8ae0", "#ffffff"]), type = "spark", drag = 1.2})
+			FX.add({x = x, y = y, z = 30, vx = cos(a) * s * 0.7, vy = sin(a) * s, grav = 500.0, life = randf_range(0.6, 1.3), size = randf_range(2, 4), color = U.pick(["#ff3a5a", "#3ad8ff", "#ffe14a", "#7aff6a", "#ff8ae0", "#ffffff"]), type = "spark", drag = 1.2})
 		for i in 4:
 			later(0.25 + i * 0.18, func():
 				var bx := x + randf_range(-160, 160)
@@ -757,7 +757,7 @@ func explode_barrel(o: Dictionary) -> void:
 			var dd := randf_range(0, rad * 0.7)
 			FX.add({x = x + cos(a) * dd, y = y + sin(a) * dd * 0.5, vx = randf_range(-20, 20), vy = randf_range(-30, -10), life = randf_range(2, 3.5), size = randf_range(22, 40), type = "smoke", color = gc, add = false, drag = 0.5})
 	elif v == "gpl":
-		FX.ring(x, y - 30, rad * 1.6, "#9ad8ff", 0.4, 6)
+		FX.ring_z(30, x, y, rad * 1.6, "#9ad8ff", 0.4, 6)
 	_add_decal({x = x, y = y, r = rad * 0.55, a = randf_range(0, TAU), scorch = true})
 	var L := {x = x, y = y - 40, r = rad * 3, color = "#ffb050", flash = true}
 	var R = room
@@ -795,8 +795,8 @@ func break_prop(o: Dictionary) -> void:
 	var h = o._hb
 	var col: String = DEBRIS.get(o.type, "#8a7a6a")
 	_remove_prop(o)
-	FX.burst(h.x, h.y - 20, 16, col, 380, 0.9, 7, {type = "chunk", add = false, grav = 900.0})
-	FX.burst(h.x, h.y - 20, 8, "#d8cdb8", 140, 0.8, 14, {type = "smoke", add = false})
+	FX.burst_z(20, h.x, h.y, 16, col, 380, 0.9, 7, {type = "chunk", add = false, grav = 900.0})
+	FX.burst_z(20, h.x, h.y, 8, "#d8cdb8", 140, 0.8, 14, {type = "smoke", add = false})
 	FXS.play("poof", h.x, h.y, {add = false, scale = maxf(0.6, h.r / 30), speed = 1.4, alpha = 0.9})
 	FX.kick(4); Sfx.play("crash")
 	_add_decal({x = h.x, y = h.y, r = h.r * 0.7, a = randf_range(0, TAU), debris = col})
@@ -827,18 +827,19 @@ func add_proj(p): projs.append(p); return p
 func add_hazard(h): hazards.append(h); return h
 
 func enemy_shot(x: float, y: float, ang: float, spd: float, dmg: float, o := {}) -> Proj:
-	var d := {x = x, y = y + 22, vx = cos(ang) * spd, vy = sin(ang) * spd, r = 9.0, dmg = dmg, team = "enemy", life = 4.0, z = 22.0}
+	var d := {x = x, y = y, vx = cos(ang) * spd, vy = sin(ang) * spd, r = 9.0, dmg = dmg, team = "enemy", life = 4.0, z = 22.0}
 	d.merge(o, true)
 	return add_proj(Proj.new(d))
 
-func lob(x: float, y: float, tx: float, ty: float, T: float, r: float, dmg: float, kind = null, color = null) -> void:
-	lobs.append({x0 = x, y0 = y + 30, x1 = tx, y1 = ty, T = T, t = 0.0, kind = kind, color = color})
+# h0: quota da cui parte (la mano di chi lancia)
+func lob(x: float, y: float, tx: float, ty: float, T: float, r: float, dmg: float, kind = null, color = null, h0 := 30.0) -> void:
+	lobs.append({x0 = x, y0 = y, x1 = tx, y1 = ty, T = T, t = 0.0, kind = kind, color = color, h0 = h0})
 	if r > 0: add_hazard(Hazard.new({type = "circle", kind = "lob", x = tx, y = ty, r = r, delay = T, dmg = dmg, color = color if color != null else "#ff7a3a"}))
 
 func clear_enemy_shots(p, r: float) -> void:
 	for pr in projs:
 		if pr.team == "enemy" and U.dist(pr, p) < r:
-			pr.dead = true; FX.burst(pr.x, pr.y - pr.z, 3, "#7fffd8", 100, 0.3, 3)
+			pr.dead = true; FX.burst_z(pr.z, pr.x, pr.y, 3, "#7fffd8", 100, 0.3, 3)
 
 # scia della schivata: copie del personaggio che svaniscono + striscia di luce
 func afterimage(p) -> void:
@@ -854,12 +855,12 @@ func afterimage(p) -> void:
 		pen.spr(key, "dash", f, q.x, q.y, s * (1 + (1 - t) * 0.12), flip, lc)
 	})
 	if prev != null and U.hyp(p.x - prev.x, p.y - prev.y) < 80:
-		FX.add({type = "ghost", x = p.x, y = p.y, x0 = prev.x, y0 = prev.y, life = 0.3, drag = 0.0, add = true, color = p.lensHex, draw = func(pen: Pen, q, t):
+		FX.add({type = "ghost", x = p.x, y = p.y, z = 30, x0 = prev.x, y0 = prev.y, life = 0.3, drag = 0.0, add = true, color = p.lensHex, draw = func(pen: Pen, q, t):
 			pen.alpha = t * 0.9
 			for wa in [[26 * t, 0.18], [10 * t, 0.45], [4 * t, 0.9]]:
-				pen.line(q.x0, q.y0 - 30, q.x, q.y - 30, Color(lc, wa[1]), maxf(0.5, wa[0]))
+				pen.line(q.x0, q.y0, q.x, q.y, Color(lc, wa[1]), maxf(0.5, wa[0]))
 		})
-	if randf() < 0.7: FX.add({x = p.x + randf_range(-10, 10), y = p.y - randf_range(10, 60), vx = randf_range(-40, 40), vy = randf_range(-60, -10), life = randf_range(0.25, 0.5), size = randf_range(2, 3.5), color = p.lensHex, drag = 2.0})
+	if randf() < 0.7: FX.add({x = p.x + randf_range(-10, 10), y = p.y, z = randf_range(10, 60), vx = randf_range(-40, 40), vy = randf_range(-60, -10), life = randf_range(0.25, 0.5), size = randf_range(2, 3.5), color = p.lensHex, drag = 2.0})
 
 func add_besi(v: float) -> void:
 	var m = 1 + 0.15 * SAVE.perm.get("besi", 0)
@@ -883,7 +884,7 @@ func damage_enemy(e, dmg: float, src, o := {}) -> void:
 	if e.def != null and e.def.get("armor", 0) and o.has("ang") and (o.get("melee", false) or o.get("ranged", false)) and absf(U.ang_diff(e.face, ang + PI)) < 1.15:
 		dmg *= 1 - e.def.armor
 		if time - e.blockT > 0.5:
-			e.blockT = time; FX.text(e.x, e.y - 80, "PARATO!", "#cfd8e0", 18); FX.burst(e.x + cos(e.face) * 20, e.y - 30, 8, "#e0e8f0", 260, 0.25, 3, {type = "spark"}); Sfx.play("deny")
+			e.blockT = time; FX.text(e.x, e.y - 80, "PARATO!", "#cfd8e0", 18); FX.burst_z(30, e.x + cos(e.face) * 20, e.y, 8, "#e0e8f0", 260, 0.25, 3, {type = "spark"}); Sfx.play("deny")
 	e.hp -= dmg; e.flash = 0.1
 	var kb: float = o.get("knock", 100) * (0.08 if e.isBoss else 1.0)
 	e.kx += cos(ang) * kb; e.ky += sin(ang) * kb
@@ -892,8 +893,8 @@ func damage_enemy(e, dmg: float, src, o := {}) -> void:
 		if not kids.is_empty(): U.pick(kids).hurt = 0.15
 	FX.text(e.x, e.y - (90 if e.isBoss else 55), roundi(dmg), "#ffe14a" if crit else ("#cfe8ff" if o.get("ranged", false) else "#ffffff"), 30 if crit else 20, crit)
 	var goo := "#ccc" if e.look != null and e.look.get("kind", "") == "cart" else "#8fdc4a"
-	FX.burst(e.x, e.y - 25, 14 if crit else 7, goo, 260, 0.45, 4, {ang = ang, spread = 0.8, add = false, grav = 400.0})
-	FX.burst(e.x, e.y - 25, 5, "#fff6c0", 340, 0.18, 2, {ang = ang, spread = 0.6, type = "spark"})
+	FX.burst_z(25, e.x, e.y, 14 if crit else 7, goo, 260, 0.45, 4, {ang = ang, spread = 0.8, add = false, grav = 400.0})
+	FX.burst_z(25, e.x, e.y, 5, "#fff6c0", 340, 0.18, 2, {ang = ang, spread = 0.6, type = "spark"})
 	if not o.get("chained", false): FXS.play("crit" if crit else "hit", e.x - cos(ang) * e.r * 0.6, e.y - sin(ang) * e.r * 0.6, {ang = ang, oy = 45 if e.isBoss else 25, scale = 0.95 if crit else (0.9 if o.get("fin", false) else 0.7), speed = 1.3})
 	Sfx.play("crit" if crit else "hit")
 	if crit or o.get("fin", false) or o.get("charged", false): light_pulse(e.x, e.y, "#fff0c8", 200.0, 0.09, 1.2)
@@ -931,9 +932,9 @@ func damage_enemy(e, dmg: float, src, o := {}) -> void:
 func kill_enemy(e, src, exploded := false) -> void:
 	if e.dead: return
 	e.dead = true
-	FX.burst(e.x, e.y - 20, 22, "#7fcf3a", 320, 0.7, 6, {add = false, grav = 500.0})
-	FX.burst(e.x, e.y - 20, 10, "#5a7a3a", 220, 0.8, 7, {type = "chunk", add = false, grav = 600.0})
-	FX.burst(e.x, e.y - 20, 6, "#9fff6a", 120, 0.9, 16, {type = "smoke", add = false})
+	FX.burst_z(20, e.x, e.y, 22, "#7fcf3a", 320, 0.7, 6, {add = false, grav = 500.0})
+	FX.burst_z(20, e.x, e.y, 10, "#5a7a3a", 220, 0.8, 7, {type = "chunk", add = false, grav = 600.0})
+	FX.burst_z(20, e.x, e.y, 6, "#9fff6a", 120, 0.9, 16, {type = "smoke", add = false})
 	_add_decal({x = e.x + randf_range(-6, 6), y = e.y + randf_range(-4, 4), r = randf_range(14, 26), a = randf_range(0, TAU)})
 	Sfx.play("die")
 	light_pulse(e.x, e.y, "#9fff6a", 220.0, 0.14, 0.9)
@@ -964,7 +965,7 @@ func kill_boss(b) -> void:
 	later(0.6, func(): timeScale = 1.0)
 	for i in 6:
 		later(i * 0.12, func():
-			FX.burst(b.x + randf_range(-40, 40), b.y - randf_range(10, 80), 40, U.pick(["#9fff6a", "#ffe14a", "#ff8a3a"]), 600, 1.0, 7); FX.ring(b.x, b.y - 30, 300 + i * 40, "#ffe9a0", 0.6, 10)
+			FX.burst_z(randf_range(10, 80), b.x + randf_range(-40, 40), b.y, 40, U.pick(["#9fff6a", "#ffe14a", "#ff8a3a"]), 600, 1.0, 7); FX.ring_z(30, b.x, b.y, 300 + i * 40, "#ffe9a0", 0.6, 10)
 		)
 	for e in enemies: kill_enemy(e, null, true)
 	projs = projs.filter(func(p): return p.team != "enemy"); hazards = []
@@ -1026,7 +1027,7 @@ func collect_reward(pk, _p) -> void:
 				if q.alive: q.heal(q.maxHp * 0.4)
 			FX.text(pk.x, pk.y - 60, "Cotechino con purè! +40% salute", "#ff9aaa", 26); Sfx.play("heal")
 		"antidoto": win()
-	FX.burst(pk.x, pk.y - 20, 40, "#ffe9a0", 400, 0.8, 5); FX.ring(pk.x, pk.y, 160, "#ffe9a0", 0.5, 8)
+	FX.burst_z(20, pk.x, pk.y, 40, "#ffe9a0", 400, 0.8, 5); FX.ring(pk.x, pk.y, 160, "#ffe9a0", 0.5, 8)
 
 # ---------- menu potenziamenti ----------
 func open_boon_menu(queue: Array) -> void:
@@ -1060,7 +1061,7 @@ func pick_boon(c: Dictionary) -> void:
 	if c.b.id == "dashCharge": p.dashCharges = p.dashMax
 	var pc: String = D.PATRONS[c.b.patron].color
 	FX.text(p.x, p.y - 90, c.b.name + "!", pc, 28)
-	FX.burst(p.x, p.y - 30, 40, pc, 380, 0.8, 5); FX.ring(p.x, p.y, 140, pc, 0.5, 8)
+	FX.burst_z(30, p.x, p.y, 40, pc, 380, 0.8, 5); FX.ring(p.x, p.y, 140, pc, 0.5, 8)
 	Sfx.play("buy")
 	menu = null
 	if not m.queue.is_empty(): later(0.25, func(): open_boon_menu(m.queue))
@@ -1196,7 +1197,7 @@ func update(raw: float) -> void:
 			p.boomed = true
 			add_hazard(Hazard.new({type = "circle", x = p.x, y = p.y, r = p.explode.r, delay = 0, dmg = p.explode.dmg, team = "player", color = p.color if p.charged else "#ff9a6a", owner = p.owner}))
 			if p.charged:
-				FX.ring(p.x, p.y - p.z, p.explode.r * 1.3, p.color, 0.4, 8); FX.burst(p.x, p.y - p.z, 30, p.color, 520, 0.5, 5, {type = "spark"}); FX.kick(10)
+				FX.ring_z(p.z, p.x, p.y, p.explode.r * 1.3, p.color, 0.4, 8); FX.burst_z(p.z, p.x, p.y, 30, p.color, 520, 0.5, 5, {type = "spark"}); FX.kick(10)
 			FXS.play("explosion", p.x, p.y, {add = false, scale = p.explode.r / 120, speed = 2.4}); FX.shock(p.x, p.y, p.explode.r * 3, 0.7, 0.4)
 			FX.burst(p.x, p.y, 20, "#ffb07a", 360, 0.5, 5); FX.kick(6); Sfx.play("boom")
 	projs = projs.filter(func(p): return not p.dead)
@@ -1631,7 +1632,7 @@ func weapon_effects(w: Dictionary, kind: String) -> Array:
 		if w.get("slow", 0): e.append("Caglia i nemici: li rallenta")
 		if w.knock >= 400: e.append("Respinge lontano i nemici")
 		if w.cd <= 0.12: e.append("Raffica di colpi rapidissimi")
-		e.append("Colpo caricato (2 s): fendente potenziato")
+		if D.CHARGED.has(w.id): e.append("Caricato (2 s): " + D.CHARGED[w.id][1])
 	else:
 		if w.n > 1: e.append("%d proiettili a ventaglio" % w.n)
 		if w.get("explode") != null: e.append("Esplode ad area (raggio %.1f m)" % (w.explode.r / 35.0))
@@ -1640,7 +1641,7 @@ func weapon_effects(w: Dictionary, kind: String) -> Array:
 		if w.get("homing", 0): e.append("I colpi inseguono i nemici")
 		if w.get("poison", 0): e.append("Avvelena: danno nel tempo")
 		e.append("Caricatore: %d colpi" % w.ammo)
-		e.append("Colpo caricato (2 s): proiettile potenziato")
+		if D.CHARGED.has(w.id): e.append("Caricato (2 s): " + D.CHARGED[w.id][1])
 	return e
 
 func unlock_hint(w: Dictionary) -> String:

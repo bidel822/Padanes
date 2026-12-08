@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://e5vcy5xuh5i0"
+uid="uid://blfyaklrb53ru"
 path="res://.godot/imported/signora_color_7.webp-e90b8aa1b37004a3c129642d39531ae2.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "a7f16f054e585c3463d7b355604d6a86"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

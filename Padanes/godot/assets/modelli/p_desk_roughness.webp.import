@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjy3jh1cmv8ik"
+uid="uid://bnc6tnqsolekm"
 path="res://.godot/imported/p_desk_roughness.webp-160e34ea25078b018e192340b4f90f27.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "d19d2badd94e7a15c8a6c9117a21cb52"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -23,6 +23,8 @@ var pull = null
 var laser := false
 var hit := {}
 var fired := false
+var bleed := false
+var poison := 0.0
 
 func _init(o: Dictionary) -> void:
 	team = "enemy"; r = 60
@@ -65,7 +67,7 @@ func update(dt: float) -> void:
 			if touches(tg):
 				hit[tg] = t
 				if team == "player" and tg.prop != null: G.damage_prop(tg.prop, dmg, U.ang_to(self, tg), owner)
-				elif team == "player": G.damage_enemy(tg, dmg, owner, {ang = U.ang_to(self, tg), knock = knock if knock != null else 260, noCrit = true, slow = slow})
+				elif team == "player": G.damage_enemy(tg, dmg, owner, {ang = U.ang_to(self, tg), knock = knock if knock != null else 260, noCrit = true, slow = slow, poison = poison, bleed = bleed})
 				elif tg.hurt(dmg, null, {haz = kind}) and pull != null and not pull.dead:
 					tg.yank = {x = pull.x, y = pull.y, t = 0.32}; FX.text(tg.x, tg.y - 80, "AGGANCIATO!", "#c8e8ff", 20)
 	var lifeT := delay + maxR / spd if type == "ring" else delay + dur + 0.25

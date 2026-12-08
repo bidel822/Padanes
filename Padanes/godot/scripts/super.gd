@@ -1,8 +1,11 @@
 extends Node
-# Super delle armi da mischia (porting di js/super.js)
-# La barra si riempie colpendo in mischia; a barra piena (Q / LT) parte un attacco speciale per ogni arma.
+# Super: una per ogni coppia di armi (mischia + distanza).
+# La barra si riempie colpendo in mischia; a barra piena (Q / LT) parte la mossa dell'arma da mischia, e
+# l'arma a distanza ci mette il suo elemento a ogni impatto (sassi, chiodi, pallettoni, cotechini, dardi,
+# verderame, forme, note) più un finale tutto suo quando la mossa finisce.
 const SUPER_BASE := 15.0   # danno base (dimezzato: prima il primo boss moriva in un colpo)
 var S := {}
+var R := {}    # elemento dell'arma a distanza: suffisso del nome, colore, spiegazione, impatto e finale
 
 func _ready() -> void:
 	S = {
@@ -16,6 +19,31 @@ func _ready() -> void:
 		spino = {name = "CAGLIATA TOTALE", dur = 1.2, start = spino_start, update = spino_update},
 		fisarmonica = {name = "LISCIO TRAVOLGENTE", dur = 1.5, start = fisa_start, update = fisa_update},
 	}
+	R = {
+		fionda = {suf = "A SASSATE", col = "#ffe27a", impact = r_fionda, finale = f_fionda,
+			desc = "Ogni impatto scaglia sassi tutto intorno; alla fine una grandinata di sassi cade sui nemici."},
+		sparachiodi = {suf = "CHIODATA", col = "#cfe8ff", impact = r_chiodi, finale = f_chiodi,
+			desc = "Ogni impatto spara una corona di chiodi; alla fine tre giri di chiodi rotanti."},
+		doppietta = {suf = "A PALLETTONI", col = "#ffb36b", impact = r_doppietta, finale = f_doppietta,
+			desc = "Ogni impatto spara una rosata verso il nemico più vicino; alla fine due colpi di doppietta, avanti e dietro."},
+		cotechini = {suf = "AL COTECHINO", col = "#ff8aa0", impact = r_cotechini, finale = f_cotechini,
+			desc = "Ogni impatto esplode; alla fine una pioggia di cotechini sui nemici più vicini."},
+		balestra = {suf = "A DARDI", col = "#c8ffb0", impact = r_balestra, finale = f_balestra,
+			desc = "Ogni impatto scocca un dardo che trapassa verso il nemico più vicino; alla fine una stella di dardi."},
+		verderame = {suf = "AL VERDERAME", col = "#5affc8", impact = r_verderame, finale = f_verderame,
+			desc = "Ogni impatto lascia una pozza velenosa; alla fine una grande nube di verderame."},
+		lanciaforme = {suf = "AL PARMIGIANO", col = "#ffd86a", impact = r_forme, finale = f_forme,
+			desc = "Ogni impatto fa rotolare via una forma; alla fine sei forme giganti a raggiera."},
+		tromba = {suf = "IN FANFARA", col = "#ff8ae0", impact = r_tromba, finale = f_tromba,
+			desc = "Ogni impatto suona note che inseguono i nemici; alla fine tre ondate di note."},
+	}
+
+# nome e spiegazione della super di una coppia di armi
+func combo_name(mid: String, rid: String) -> String:
+	return get_def(mid).name + (" " + R[rid].suf if R.has(rid) else "")
+
+func combo_desc(mid: String, rid: String) -> String:
+	return G.SUPER_DESC.get(mid, "") + (" " + R[rid].desc if R.has(rid) else "")
 
 func get_def(id: String) -> Dictionary: return S.get(id, S.badile)
 
@@ -48,13 +76,14 @@ func start_super(p) -> void:
 	var D_: Dictionary = get_def(id)
 	var col: String = p.melee.glow
 	p.superE = 0; p.swing = null; p.chg = null; p.combo = 0
-	p.sup = {id = id if S.has(id) else "badile", t = 0.0}
+	var rid: String = p.ranged.id
+	p.sup = {id = id if S.has(id) else "badile", rid = rid, t = 0.0, rn = 0}
 	D_.start.call(p, p.sup)
 	p.inv = maxf(p.inv, D_.dur + 0.4)
-	G.superBanner = {name = D_.name, col = col, sub = p.melee.name, t = 0.0}
+	G.superBanner = {name = combo_name(p.sup.id, rid), col = col, sub = p.melee.name + "  +  " + p.ranged.name, col2 = R[rid].col if R.has(rid) else "#e8dcc0", t = 0.0}
 	FX.stop(0.12); FX.flash = 0.3; FX.flashColor = col; FX.kick(10)
-	FX.ring(p.x, p.y - 20, 140, col, 0.4, 10); FX.ring(p.x, p.y - 20, 90, "#ffffff", 0.3, 4)
-	FX.burst(p.x, p.y - 30, 30, col, 520, 0.5, 5, {type = "spark"})
+	FX.ring_z(20, p.x, p.y, 140, col, 0.4, 10); FX.ring_z(20, p.x, p.y, 90, "#ffffff", 0.3, 4)
+	FX.burst_z(30, p.x, p.y, 30, col, 520, 0.5, 5, {type = "spark"})
 	Sfx.play("super")
 
 # ---------------- Badile: la terra si spacca in una fila di eruzioni ----------------
@@ -83,8 +112,9 @@ func badile_update(p, _dt, s, _c) -> void:
 		var r := 150.0 if last else 88.0
 		sup_circle(p, q.x, q.y, r, SUPER_BASE * p.meleeMul * (7.0 if last else 4.5), {}, 520)
 		FXS.play("explosion", q.x, q.y, {add = false, scale = r / 85, speed = 2.4})
-		FX.burst(q.x, q.y - 10, 12, "#7a5a3a", 380, 0.8, 9, {type = "chunk", add = false, grav = 900})
-		FX.burst(q.x, q.y - 10, 14, "#ffb04a", 420, 0.45, 4, {type = "spark"})
+		impact(p, s, q.x, q.y, 1.8 if last else 0.8)
+		FX.burst_z(10, q.x, q.y, 12, "#7a5a3a", 380, 0.8, 9, {type = "chunk", add = false, grav = 900})
+		FX.burst_z(10, q.x, q.y, 14, "#ffb04a", 420, 0.45, 4, {type = "spark"})
 		FX.ring(q.x, q.y, r, "#ffcf6a", 0.35, 7); FX.kick(22 if last else 9)
 		if last:
 			FX.shock(q.x, q.y, 900, 1.2, 0.6); FX.flash = 0.2; FX.flashColor = "#ffb04a"
@@ -114,8 +144,9 @@ func forcone_update(p, dt, s, _c) -> void:
 				var q: Vector2 = P[int((P.size() - 1) * i / 7.0)]
 				G.later(i * 0.035, func():
 					sup_circle(p, q.x, q.y, 72, SUPER_BASE * p.meleeMul * 3, {}, 300)
+					impact(p, s, q.x, q.y, 0.7)
 					FXS.play("zap", q.x, q.y, {scale = 1.1, speed = 1.6, add = true})
-					FX.burst(q.x, q.y - 20, 10, "#4ee3ff", 380, 0.4, 4, {type = "spark", ang = -PI / 2, spread = 0.5})
+					FX.burst_z(20, q.x, q.y, 10, "#4ee3ff", 380, 0.4, 4, {type = "spark", ang = -PI / 2, spread = 0.5})
 					sup_fx({dur = 0.5, add = true, draw = func(pen: Pen, f):
 						var k := minf(1, f.t / 0.08)
 						var a: float = 1.0 - f.t / f.dur
@@ -143,9 +174,11 @@ func falce_update(p, dt, s, c) -> void:
 	s.tick -= dt
 	if s.tick <= 0:
 		s.tick = 0.13; sup_circle(p, p.x, p.y, 205, SUPER_BASE * p.meleeMul * 1.6, null, 60); Sfx.play("swing2")
+		s.ti = s.get("ti", 0) + 1
+		if s.ti % 3 == 0: impact(p, s, p.x + cos(s.ang) * 190, p.y + sin(s.ang) * 190, 0.6)
 	if randf() < dt * 40:
 		var a := randf_range(0, TAU)
-		FX.add({x = p.x + cos(a) * 220, y = p.y - 20 + sin(a) * 150, vx = -sin(a) * 300, vy = cos(a) * 200, life = 0.4, size = randf_range(2, 4), color = "#c86bff", type = "spark"})
+		FX.add({x = p.x + cos(a) * 220, y = p.y + sin(a) * 150, z = 20, vx = -sin(a) * 300, vy = cos(a) * 200, life = 0.4, size = randf_range(2, 4), color = "#c86bff", type = "spark"})
 
 func falce_draw(pen: Pen, p, s) -> void:
 	pen.glow_ell(p.x, p.y - 10, 220, 132, Color(0.78, 0.42, 1, 0.22))
@@ -180,11 +213,12 @@ func mestolo_update(p, _dt, s, _c) -> void:
 		s.hitDone = true
 		var Dm: float = SUPER_BASE * p.meleeMul
 		sup_circle(p, s.x, s.y, 240, Dm * 9, {}, 750)
+		for i in 5: impact(p, s, s.x + cos(i * TAU / 5) * 150, s.y + sin(i * TAU / 5) * 150, 1.0)
 		G.add_hazard(Hazard.new({type = "circle", kind = "puddle", x = s.x, y = s.y, r = 230, delay = 0, dur = 4, tick = 0.5, dmg = Dm * 0.4, slow = 0.6, team = "player", color = "#ffd24a", owner = p, knock = 0}))
 		for i in 3: G.add_hazard(Hazard.new({type = "ring", x = s.x, y = s.y, spd = 700, maxR = 460, w = 46, delay = i * 0.14, dmg = Dm * 2, team = "player", color = "#fff2b0", owner = p, knock = 500}))
 		FXS.play("explosion", s.x, s.y, {add = false, scale = 2.6, speed = 1.8}); FXS.play("splash", s.x, s.y, {add = false, scale = 2.2, speed = 1.4})
-		FX.burst(s.x, s.y - 30, 40, "#ffd24a", 600, 0.8, 9, {add = false, grav = 900})
-		FX.burst(s.x, s.y - 30, 24, "#fff2b0", 500, 0.5, 4, {type = "spark"})
+		FX.burst_z(30, s.x, s.y, 40, "#ffd24a", 600, 0.8, 9, {add = false, grav = 900})
+		FX.burst_z(30, s.x, s.y, 24, "#fff2b0", 500, 0.5, 4, {type = "spark"})
 		FX.shock(s.x, s.y, 1400, 1.4, 0.7); FX.kick(28); FX.stop(0.1); FX.flash = 0.25; FX.flashColor = "#ffe27a"; Sfx.play("boom")
 
 # ---------------- Motosega: raffica di scatti da un nemico all'altro ----------------
@@ -220,7 +254,8 @@ func motosega_update(p, dt, s, _c) -> void:
 			pen.line(x0, y0 - 25, x1, y1 - 25, Color(1, 0.9, 0.86, k), maxf(0.5, 3 * k))
 		})
 	sup_circle(p, p.x, p.y, 110, SUPER_BASE * p.meleeMul * 2.2, null, 160)
-	FX.burst(p.x, p.y - 25, 16, U.pick(["#ff4a3a", "#ffb0a0", "#ffd24a"]), 480, 0.3, 3, {type = "spark"}); FX.kick(6)
+	if best != null: impact(p, s, p.x, p.y, 0.5)
+	FX.burst_z(25, p.x, p.y, 16, U.pick(["#ff4a3a", "#ffb0a0", "#ffd24a"]), 480, 0.3, 3, {type = "spark"}); FX.kick(6)
 	Sfx.play("saw")
 
 # ---------------- Remo: un'onda di piena del Po travolge tutto ----------------
@@ -247,6 +282,11 @@ func remo_update(p, dt, s, _c) -> void:
 		if along < d + 20 and along > d - 90 and perp < w:
 			s.hit[e] = true; sup_hit(p, e, SUPER_BASE * p.meleeMul * 8, s.ang, 1100)
 			if not e.isBoss and e.prop == null: e.stunT = 1
+	s.ri = s.get("ri", 0.0) - dt
+	if s.ri <= 0:
+		s.ri = 0.22
+		var o2 := randf_range(-w, w) * 0.8
+		impact(p, s, s.x + c * d - sn * o2, s.y + sn * d + c * o2, 0.7)
 	if randf() < dt * 30:
 		var o := randf_range(-w, w)
 		FXS.play("splash", s.x + c * d - sn * o, s.y + sn * d + c * o, {add = false, scale = randf_range(0.6, 1.1), speed = 1.8})
@@ -277,7 +317,8 @@ func mannaia_update(p, _dt, s, _c) -> void:
 		for i in 8:
 			var a: float = i * TAU / 8 + s.waves * TAU / 16
 			G.add_proj(Proj.new({x = p.x, y = p.y, vx = cos(a) * 820, vy = sin(a) * 820, r = 24, dmg = Dm * 4.5, team = "player", life = 2.2, kind = "axe", color = "#ff3a4a", owner = p, z = 26, pierce = 99, boomerang = p, noWall = true, poison = Dm * 0.5, bleed = true}))
-		FX.ring(p.x, p.y - 20, 160, "#ff3a4a", 0.35, 8); FX.burst(p.x, p.y - 25, 20, "#ffb0b8", 420, 0.4, 4, {type = "spark"}); FX.kick(10); Sfx.play("swing2")
+		FX.ring_z(20, p.x, p.y, 160, "#ff3a4a", 0.35, 8); FX.burst_z(25, p.x, p.y, 20, "#ffb0b8", 420, 0.4, 4, {type = "spark"}); FX.kick(10); Sfx.play("swing2")
+		impact(p, s, p.x, p.y, 1.0)
 		s.waves += 1
 
 # ---------------- Spino: esplosione di cagliata che invischia la stanza ----------------
@@ -298,7 +339,8 @@ func spino_update(p, _dt, s, _c) -> void:
 			var a: float = i * TAU / 20 + s.waves * 0.16
 			G.add_proj(Proj.new({x = p.x, y = p.y, vx = cos(a) * 540, vy = sin(a) * 540, r = 12, dmg = Dm * 1.3, team = "player", life = 0.9, kind = "curd", color = "#fff8e0", owner = p, z = 22, pierce = 2}))
 		G.add_hazard(Hazard.new({type = "ring", x = p.x, y = p.y, spd = 800, maxR = 380, w = 50, delay = 0, dmg = Dm * 1.6, team = "player", color = "#ffffff", owner = p, knock = 300, slow = 0.7}))
-		FX.burst(p.x, p.y - 20, 30, "#fff8e0", 500, 0.6, 6, {add = false, grav = 600}); FX.kick(9); Sfx.play("splash")
+		FX.burst_z(20, p.x, p.y, 30, "#fff8e0", 500, 0.6, 6, {add = false, grav = 600}); FX.kick(9); Sfx.play("splash")
+		impact(p, s, p.x, p.y, 0.9)
 		s.waves += 1
 
 # ---------------- Fisarmonica: onde di liscio che fanno ballare i nemici ----------------
@@ -316,7 +358,141 @@ func fisa_update(p, dt, s, _c) -> void:
 	while s.waves < 4 and s.t >= s.waves * 0.3:
 		G.add_hazard(Hazard.new({type = "ring", x = p.x, y = p.y, spd = 680, maxR = 580, w = 64, delay = 0, dmg = SUPER_BASE * p.meleeMul * 2.6, team = "player", color = "#ffc0f0" if s.waves % 2 else "#ff6ad0", owner = p, knock = 500}))
 		FX.shock(p.x, p.y - 20, 900, 0.9, 0.5); FX.kick(8)
+		impact(p, s, p.x, p.y, 0.8)
 		var fs := [523, 659, 784]
 		for i in 3: Sfx.tone(fs[i] * (1 + s.waves * 0.12), 0.25, "triangle", 0.06, null, i * 0.05)
 		s.waves += 1
 	if randf() < dt * 14: FX.text(p.x + randf_range(-200, 200), p.y - randf_range(40, 160), U.pick(["♪", "♫", "♬"]), U.pick(["#ff8ae0", "#ffc0f0", "#fff"]), 26)
+
+# ================================================================ elemento dell'arma a distanza
+func impact(p, s, x: float, y: float, k: float) -> void:
+	if not R.has(s.get("rid", "")): return
+	s.rn = s.get("rn", 0) + 1
+	R[s.rid].impact.call(p, s, x, y, k)
+
+func finale(p, s) -> void:
+	if not R.has(s.get("rid", "")): return
+	var c: String = R[s.rid].col
+	FX.ring_z(24, p.x, p.y, 180, c, 0.4, 8); FX.burst_z(30, p.x, p.y, 24, c, 460, 0.5, 4, {type = "spark"}); FX.kick(10)
+	R[s.rid].finale.call(p, s)
+
+func _rd(p) -> float: return SUPER_BASE * p.rangedMul
+
+func _pp(p, x: float, y: float, a: float, spd: float, o: Dictionary) -> void:
+	var d := {x = x, y = y, vx = cos(a) * spd, vy = sin(a) * spd, r = 8, team = "player", owner = p, z = 26, life = 0.8}
+	d.merge(o, true)
+	G.add_proj(Proj.new(d))
+
+func _phz(p, o: Dictionary) -> void:
+	o.team = "player"; o.owner = p
+	if not o.has("delay"): o.delay = 0.0
+	G.add_hazard(Hazard.new(o))
+
+# i nemici più vicini a (x, y), al massimo n, entro maxd
+func _nearest(x: float, y: float, n: int, maxd := 900.0) -> Array:
+	var l := []
+	for e in G.targets():
+		var d := U.hyp(e.x - x, e.y - y)
+		if d < maxd: l.append([d, e])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	return l.slice(0, n).map(func(q): return q[1])
+
+func _aim_from(x: float, y: float, fallback: float) -> float:
+	var n := _nearest(x, y, 1, 700.0)
+	return atan2(n[0].y - y, n[0].x - x) if not n.is_empty() else fallback
+
+# ---- fionda: sassi
+func r_fionda(p, _s, x: float, y: float, k: float) -> void:
+	for i in int(round(2 + 2 * k)):
+		_pp(p, x, y, randf_range(0, TAU), 760, {r = 10, dmg = _rd(p) * 1.4, kind = "stone", color = "#ffe27a", pierce = 1, knock = 600, life = 0.55})
+	Sfx.play("shoot")
+
+func f_fionda(p, _s) -> void:
+	var tg := _nearest(p.x, p.y, 7)
+	for i in 14:
+		var q := Vector2(p.x, p.y) + Vector2.from_angle(randf_range(0, TAU)) * randf_range(60, 380)
+		if i < tg.size(): q = Vector2(tg[i].x, tg[i].y)
+		var T := randf_range(0.35, 0.8)
+		G.lob(q.x, q.y, q.x, q.y, T, 0, 0, "stone", "#ffe27a", 520)
+		_phz(p, {type = "circle", x = q.x, y = q.y, r = 56, delay = T, dmg = _rd(p) * 3.0, color = "#ffe27a", knock = 500})
+
+# ---- sparachiodi: corone di chiodi
+func r_chiodi(p, _s, x: float, y: float, k: float) -> void:
+	var n := int(round(5 + 4 * k))
+	var o := randf_range(0, TAU)
+	for i in n: _pp(p, x, y, o + i * TAU / n, 1100, {r = 6, dmg = _rd(p) * 0.7, kind = "nail", color = "#cfe8ff", pierce = 1, life = 0.5})
+	Sfx.play("nail")
+
+func f_chiodi(p, _s) -> void:
+	for w in 3:
+		G.later(w * 0.1, func():
+			for i in 18: _pp(p, p.x, p.y, w * 0.12 + i * TAU / 18, 1150, {r = 6, dmg = _rd(p) * 1.0, kind = "nail", color = "#cfe8ff", pierce = 2, life = 0.7})
+			Sfx.play("nail"))
+
+# ---- doppietta: rosate
+func r_doppietta(p, _s, x: float, y: float, k: float) -> void:
+	var a := _aim_from(x, y, p.aim)
+	for i in int(round(5 + 4 * k)):
+		_pp(p, x, y, a + randf_range(-0.4, 0.4), 800 * randf_range(0.9, 1.1), {r = 6, dmg = _rd(p) * 0.6, kind = "pellet", color = "#ffb36b", life = 0.38, knock = 160})
+	FXS.play("muzzle_big", x, y, {ang = a, oy = 26, scale = 0.8, speed = 1.8}); Sfx.play("shotgun")
+
+func f_doppietta(p, _s) -> void:
+	for side in [0.0, PI]:
+		var a: float = p.aim + side
+		for i in 22: _pp(p, p.x, p.y, a + (i / 21.0 - 0.5) * 1.1 + randf_range(-0.03, 0.03), 840 * randf_range(0.9, 1.08), {r = 7, dmg = _rd(p) * 1.0, kind = "pellet", color = "#ffb36b", life = 0.45, knock = 260})
+		FXS.play("muzzle_big", p.x + cos(a) * 30, p.y + sin(a) * 30, {ang = a, oy = 30, scale = 1.4, speed = 1.4})
+	FX.kick(16); Sfx.play("shotgun")
+
+# ---- cotechini: esplosioni
+func r_cotechini(p, _s, x: float, y: float, k: float) -> void:
+	_phz(p, {type = "circle", x = x, y = y, r = 60 + 30 * k, delay = 0.05, dmg = _rd(p) * 1.6 * k, color = "#ff9a6a", knock = 420})
+
+func f_cotechini(p, _s) -> void:
+	var tg := _nearest(p.x, p.y, 6)
+	for i in 6:
+		var q := Vector2(p.x, p.y) + Vector2.from_angle(i * TAU / 6) * 220
+		if i < tg.size(): q = Vector2(tg[i].x, tg[i].y)
+		var T := 0.55 + i * 0.07
+		G.lob(p.x, p.y, q.x, q.y, T, 0, 0, "cotechino", "#ff8aa0", 40)
+		_phz(p, {type = "circle", x = q.x, y = q.y, r = 100, delay = T, dmg = _rd(p) * 3.5, color = "#ff9a6a", knock = 480})
+
+# ---- balestra: dardi passanti
+func r_balestra(p, _s, x: float, y: float, k: float) -> void:
+	var a := _aim_from(x, y, randf_range(0, TAU))
+	_phz(p, {type = "line", x = x, y = y, ang = a, len = 700, w = 34, dur = 0.1, dmg = _rd(p) * 2.0 * k, color = "#c8ffb0", knock = 220, laser = true})
+
+func f_balestra(p, _s) -> void:
+	for i in 8:
+		var a: float = p.aim + i * TAU / 8
+		_phz(p, {type = "line", x = p.x, y = p.y, ang = a, len = 1500, w = 44, delay = i * 0.03, dur = 0.12, dmg = _rd(p) * 3.0, color = "#c8ffb0", knock = 300, laser = true})
+
+# ---- verderame: pozze e nube velenosa
+func r_verderame(p, s, x: float, y: float, k: float) -> void:
+	if s.rn > 9: return
+	_phz(p, {type = "circle", kind = "gas", x = x, y = y, r = 55 + 25 * k, dur = 2.4, tick = 0.4, dmg = _rd(p) * 0.3, color = "#5affc8", knock = 0, poison = _rd(p) * 0.5})
+	FX.burst(x, y, 8, "#5affc8", 160, 0.9, 14, {type = "smoke", add = false})
+
+func f_verderame(p, _s) -> void:
+	_phz(p, {type = "circle", kind = "gas", x = p.x, y = p.y, r = 270, dur = 4.0, tick = 0.45, dmg = _rd(p) * 0.6, slow = 0.35, color = "#5affc8", knock = 0, poison = _rd(p) * 1.0})
+	FX.burst(p.x, p.y, 30, "#5affc8", 380, 1.4, 22, {type = "smoke", add = false}); Sfx.play("spray")
+
+# ---- lanciaforme: forme che rotolano via
+func r_forme(p, _s, x: float, y: float, k: float) -> void:
+	var a := atan2(y - p.y, x - p.x) if U.hyp(x - p.x, y - p.y) > 20 else randf_range(0, TAU)
+	_pp(p, x, y, a, 560, {r = 18 + 6 * k, dmg = _rd(p) * 1.3, kind = "wheelp", color = "#ffd86a", pierce = 99, noWall = true, life = 1.0, knock = 480})
+
+func f_forme(p, _s) -> void:
+	for i in 6: _pp(p, p.x, p.y, p.aim + i * TAU / 6, 600, {r = 32, dmg = _rd(p) * 2.6, kind = "wheelp", color = "#ffd86a", pierce = 99, noWall = true, life = 1.8, knock = 620})
+	Sfx.play("shotgun")
+
+# ---- tromba: note che inseguono
+func r_tromba(p, _s, x: float, y: float, k: float) -> void:
+	for i in int(round(1 + 2 * k)):
+		_pp(p, x, y, randf_range(0, TAU), 420, {r = 8, dmg = _rd(p) * 0.9, kind = "note", color = U.pick(["#ff8ae0", "#8ad8ff", "#ffe14a"]), homing = 7, life = 1.6})
+
+func f_tromba(p, _s) -> void:
+	for w in 3:
+		G.later(w * 0.18, func():
+			for i in 10: _pp(p, p.x, p.y, w * 0.3 + i * TAU / 10, 460, {r = 9, dmg = _rd(p) * 1.2, kind = "note", color = ["#ff8ae0", "#8ad8ff", "#ffe14a"][i % 3], homing = 7, life = 2.0})
+			var fs := [523, 659, 784]
+			Sfx.tone(fs[w] * 1.5, 0.2, "square", 0.05))

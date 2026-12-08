@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlwj7d4cjx71o"
+uid="uid://gnqnkvohe3u5"
 path="res://.godot/imported/garzone_color_7.webp-785103e667a56e5a3c08525137b7e371.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "a7f16f054e585c3463d7b355604d6a86"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

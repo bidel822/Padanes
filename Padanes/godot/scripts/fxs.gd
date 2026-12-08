@@ -8,6 +8,7 @@ const MODES := {
 	zap = "ground", explosion = "ground", acid = "ground", poof = "ground", heal = "ground", besi = "ground", splash = "ground",
 }
 var efk := {}
+const BLADE := ["slash_badile", "cleave_badile", "reap_falce", "thrust_forcone"]
 
 func _ready() -> void:
 	var man = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fx/fx.json"))
@@ -47,6 +48,8 @@ func play(name: String, x: float, y: float, o := {}):
 	if not defs.has(name): return null
 	var d: Dictionary = defs[name]
 	var speed: float = o.get("speed", 1.0)
+	# fendenti di chi ha un modello 3D: la scia la disegna la vista seguendo la lama vera
+	if name in BLADE and o.get("follow") != null and G.view != null and G.view.has_method("has_actor") and G.view.has_actor(o.follow): return null
 	if efk.has(name): G.view.play_efk(efk[name], x, y, o)
 	return FX.add({type = "sheet", sheet = d, x = x, y = y, vx = o.get("vx", 0.0), vy = o.get("vy", 0.0), drag = o.get("drag", 0.0),
 		life = d.n / (d.fps * speed), speed = speed, ang = o.get("ang", 0.0), scale = o.get("scale", 1.0), flip = -1.0 if o.get("flip", false) else 1.0,
@@ -69,7 +72,7 @@ func draw_part(pen: Pen, p: Dictionary) -> void:
 		off = Vector2(-d.px, -d.py)
 	else:
 		# rivolto alla camera, all'altezza oy, orientato come la direzione a terra
-		var sp: Vector2 = pen.proj.call(x, y, p.oy) if pen.proj.is_valid() else Vector2(x, y - p.oy)
+		var sp: Vector2 = pen.proj.call(x, y, p.oy * FX.ZK) if pen.proj.is_valid() else Vector2(x, y - p.oy)
 		var a: float = p.ang
 		if pen.proj.is_valid(): a = pen.base.basis_xform(Vector2(cos(p.ang), sin(p.ang))).angle()
 		s *= pen.pxs

@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4nr637jc13br"
+uid="uid://webcwu3bgwsp"
 path="res://.godot/imported/ubriaco_color_4.webp-da5bda8cbb943564bea9f180fb39d6b3.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ba2174b4fbfd16e60368456bc8edbd58"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

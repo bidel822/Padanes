@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgln6mgsnxat7"
+uid="uid://csjwrrauonqtd"
 path="res://.godot/imported/ciabattone_color.webp-b000e0686936995ebb833ffcf0e25022.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "d663522f10c838506045e1f769f587d3"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

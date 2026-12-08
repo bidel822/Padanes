@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1w0ifuwene5h"
+uid="uid://q0uwe7xmywsp"
 path="res://.godot/imported/f_piscina_normal.webp-aa8208ad5e8b059c97792c309b5ab9ad.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "6892427d7296beb0213fbb6436933623"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

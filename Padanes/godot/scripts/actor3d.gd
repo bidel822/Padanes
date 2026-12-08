@@ -29,6 +29,7 @@ var dying := false
 var joints := {}               # nome del perno -> Node3D (Spalla, Gomito, Mano, Schiena...)
 var over := {}                 # pose sovrapposte all'animazione per questo fotogramma: nome -> [Quaternion, peso, additiva]
 var held := {}                 # "D"/"S" -> arma impugnata
+var resume := {}               # ciclo -> punto in cui era quando è stato interrotto
 
 static func flash_mat() -> StandardMaterial3D:
 	if FLASH == null:
@@ -72,7 +73,11 @@ func play(n: String, speed := 1.0, blend := 0.14) -> void:
 		if l.is_empty(): return
 		n = l[0]
 	if anim != n:
+		# un ciclo interrotto (scatto, colpo, fermata breve) riprende dal punto in cui era, non da capo
+		if anim in CYCLIC and ap.current_animation == anim:
+			resume[anim] = ap.current_animation_position
 		ap.play(n, blend)
+		if n in CYCLIC and resume.has(n): ap.seek(resume[n], false)
 		anim = n
 	ap.speed_scale = speed
 
@@ -115,6 +120,71 @@ func hold(side: String, w: Node3D, k := 1.0) -> void:
 		hand.add_child(w)
 	w.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), Vector3(0.015, -0.05, 0))
 	held[side] = w
+
+# arma nella mano con un punto preciso dell'arma (grip, coordinate del modello) nel pugno e una rotazione propria
+func hold_grip(side: String, w: Node3D, k: float, grip: Vector3, rot := Basis.IDENTITY) -> void:
+	var hand: Node3D = joints.get("Mano" + side)
+	if hand == null or w == null: return
+	if w.get_parent() != hand:
+		if w.get_parent(): w.get_parent().remove_child(w)
+		hand.add_child(w)
+	var b := rot * Basis.from_scale(Vector3.ONE * k)
+	w.transform = Transform3D(b, Vector3(0.015, -0.05, 0) - b * grip)
+	held[side] = w
+
+# appende l'arma a un perno del corpo (schiena, bacino) con una trasformazione locale
+func attach(joint: String, w: Node3D, xf: Transform3D) -> void:
+	var j: Node3D = joints.get(joint)
+	if j == null or w == null: return
+	if w.get_parent() != j:
+		if w.get_parent(): w.get_parent().remove_child(w)
+		j.add_child(w)
+	w.transform = xf
+	for sd in held.keys():
+		if held[sd] == w: held.erase(sd)
+
+# IK a due ossa: porta la mano del lato dato su target (mondo); pole = verso in cui piegare il gomito.
+# w < 1 mescola con la posa che il braccio ha già. Restituisce quanto la mano resta lontana dal bersaglio.
+func ik(side: String, target: Vector3, pole: Vector3, w := 1.0) -> float:
+	var sh: Node3D = joints.get("Spalla" + side)
+	var el: Node3D = joints.get("Gomito" + side)
+	var hd: Node3D = joints.get("Mano" + side)
+	if sh == null or el == null or hd == null or w <= 0.0: return 0.0
+	var S := sh.global_position
+	var E := el.global_position
+	var H := hd.global_position
+	var T := H.lerp(target, clampf(w, 0.0, 1.0))
+	var a := S.distance_to(E)
+	var b := E.distance_to(H)
+	var st := T - S
+	var dl := st.length()
+	if a < 1e-4 or b < 1e-4 or dl < 1e-4: return 0.0
+	var u := st / dl
+	var d := clampf(dl, absf(a - b) + 1e-3, a + b - 1e-3)
+	var v := pole - u * pole.dot(u)
+	if v.length() < 1e-4: v = (E - S) - u * (E - S).dot(u)
+	if v.length() < 1e-4: return 0.0
+	v = v.normalized()
+	var ca := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+	var E2 := S + u * a * ca + v * a * sqrt(1.0 - ca * ca)
+	_aim_bone(sh, E - S, E2 - S)
+	var H1 := hd.global_position
+	var E1 := el.global_position
+	_aim_bone(el, H1 - E1, (S + u * d) - E1)
+	return maxf(0.0, dl - d)
+
+func _aim_bone(n: Node3D, from: Vector3, to: Vector3) -> void:
+	if from.length() < 1e-5 or to.length() < 1e-5: return
+	var f := from.normalized()
+	var t := to.normalized()
+	var ax := f.cross(t)
+	var sn := ax.length()
+	var cs := f.dot(t)
+	if sn < 1e-6: return
+	var q := Quaternion(ax / sn, atan2(sn, cs))
+	var g := n.global_transform
+	g.basis = Basis(q) * g.basis
+	n.global_transform = g
 
 func _apply_pose() -> void:
 	for n in over:

@@ -13,6 +13,19 @@ const ORTHO := 17.0
 const CAM_DIST := 46.0
 const HOLD_MELEE := 0.8   # armi in mano: scala rispetto al personaggio
 const HOLD_RANGED := 0.6
+# impugnature (unità dei modelli delle armi, x lungo l'arma e z in su come in tools/armi.py):
+# g = dove la stringe la mano destra, s = dove va la sinistra (assente = arma a una mano),
+# rot = gradi attorno all'asse del polso (la fisarmonica sta di traverso davanti al petto)
+const GRIP := {
+	badile = {g = [0, 0], s = [24, 0]}, forcone = {g = [0, 0], s = [26, 0]}, falce = {g = [0, 0], s = [12, -6]},
+	mestolo = {g = [0, 0]}, motosega = {g = [-6, 3], s = [5, 10.5]}, spino = {g = [2, 0]},
+	fisarmonica = {g = [46, 0], s = [12, 0], rot = -90.0}, mannaia = {g = [4, 0]}, remo = {g = [-8, 0], s = [24, 0]},
+	fionda = {g = [9, 0]}, sparachiodi = {g = [10, -7], s = [22, -6]}, cotechini = {g = [8, -9], s = [15, -6]},
+	balestra = {g = [3, -3], s = [20, -2.5]}, lanciaforme = {g = [8, -9], s = [19, -6]}, tromba = {g = [15, 1], s = [8, -6]},
+	verderame = {g = [6, -3], s = [20, 0]}, doppietta = {g = [10, -2], s = [26, -4]},
+}
+const SWAP_PUT := 0.42     # parte del cambio in cui riponi l'arma
+const SWAP_GRAB := 0.6     # da qui l'altra è in mano
 const MODEL_K := 1.2      # scala extra dei modelli 3D di personaggi e nemici   # distanza della camera ortografica: non cambia l'inquadratura, solo l'aria attraversata
 const TEX := ["asfalto", "ciottoli", "erba", "fango", "ghiaia", "marciapiede", "marmo_chiaro", "marmo_scuro", "parquet", "piastrelle_caseificio", "piastrelle_piscina", "prato", "terrazzo"]
 const FLOOR_TEX := {asphalt = ["asfalto", "marciapiede"], cobble = ["ciottoli", "marmo_chiaro"], dairy = ["piastrelle_caseificio", "terrazzo"], dance = ["parquet", "marmo_scuro"],
@@ -653,7 +666,14 @@ func _pose_player(a: Actor3D, p, dt: float) -> float:
 	var s = p.swing
 	var m: Dictionary = p.melee
 	var chg = p.chg
-	# ---- destra: arma da mischia
+	# ---- destra: l'arma che hai in mano (durante il cambio la mano è guidata dall'IK in _swap_arm)
+	var ih := _inhand(p)
+	if ih == "ranged":
+		_pose_ranged(a, p, dt)
+		return face
+	a.set_meta("aimw", 0.0)
+	if ih == "":
+		return face
 	if p.sup != null:
 		face = _pose_super(a, p)
 	elif s != null:
@@ -690,16 +710,27 @@ func _pose_player(a: Actor3D, p, dt: float) -> float:
 		# pronto: lama avanti e un po' in basso, il braccio segue la corsa
 		a.set_joint("GomitoD", 0, -50, 0, 0.85)
 		a.set_joint("ManoD", 0, 62)
-	# ---- sinistra: arma a distanza (alzata quando spari o carichi, poi torna giù)
+	return face
+
+# arma a distanza nella destra: bassa e pronta, poi in mira quando spari o carichi (la sinistra la regge con l'IK)
+func _pose_ranged(a: Actor3D, p, dt: float) -> void:
+	var chg = p.chg
 	var aiming: bool = (p.clock - p.lastShot) < 0.5 or (chg != null and chg.kind == "ranged")
 	var aw: float = move_toward(a.get_meta("aimw", 0.0), 1.0 if aiming else 0.0, dt * (16.0 if aiming else 4.0))
 	a.set_meta("aimw", aw)
 	var rc: float = p.recoil
 	var shake: float = sin(G.time * 70) * 2.0 * p.charge_k() if chg != null and chg.kind == "ranged" else 0.0
-	a.set_joint("SpallaS", -4, -24 + rc * 10 + shake, -16, aw)
-	a.set_joint("GomitoS", 0, lerpf(-40, -66 - rc * 16, aw))
-	a.set_joint("ManoS", 0, lerpf(45, 90 - rc * 24, aw), 16 * aw)
-	return face
+	if p.ranged.id == "tromba":
+		# alla bocca
+		a.set_joint("SpallaD", -6, lerpf(-30, -62, aw) + rc * 8 + shake, lerpf(14, 22, aw))
+		a.set_joint("GomitoD", 0, lerpf(-80, -110, aw))
+		a.set_joint("ManoD", 0, lerpf(100, 170, aw) - rc * 10)
+		a.add_joint("Testa", 0, -8 * aw)
+		return
+	a.add_joint("Schiena", 0, 4 * aw, -10 * aw)
+	a.set_joint("SpallaD", -4, lerpf(-18, -58, aw) + rc * 10 + shake, lerpf(10, 18, aw))
+	a.set_joint("GomitoD", 0, lerpf(-72, -44, aw) - rc * 14)
+	a.set_joint("ManoD", 0, lerpf(88, 102, aw) - rc * 20)
 
 # posa del braccio armato durante la super: colpi dall'alto, affondi o rotazioni a seconda dell'arma
 func _pose_super(a: Actor3D, p) -> float:
@@ -741,6 +772,101 @@ func _pose_super(a: Actor3D, p) -> float:
 			a.set_joint("GomitoD", 0, -8)
 			a.set_joint("ManoD", 0, 14 + 84 - down)
 	return face
+
+# ------------------------------------------------------------ armi: in mano, a tracolla, cambio
+func _swap_k(p) -> float:
+	return 1.0 - p.swapT / Player.SWAP if p.swapT > 0.0 and p.sup == null else -1.0
+
+# quale arma è in mano adesso ("" = mani vuote, a metà del cambio)
+func _inhand(p) -> String:
+	if p.sup != null: return "melee"
+	var k := _swap_k(p)
+	if k < 0.0 or k < SWAP_PUT: return p.hand
+	return "" if k < SWAP_GRAB else p.swapTo
+
+func _grip_pt(id: String, which: String) -> Vector3:
+	var g: Array = GRIP.get(id, {}).get(which, [0, 0])
+	return Vector3(g[0] / 35.0, g[1] / 35.0, 0.0)
+
+# arma riposta sul perno "Petto": quella da mischia di traverso con il manico sopra la spalla destra,
+# quella a distanza a tracolla con l'impugnatura dietro il fianco destro e la canna verso la spalla sinistra
+func _holster_xf(kind: String, id: String, k: float) -> Transform3D:
+	var X: Vector3
+	var Gp: Vector3
+	if id == "fisarmonica":
+		# come uno zaino, di traverso sulla schiena
+		X = Vector3(0, 0, 1); Gp = Vector3(-0.3, -0.12, 0.39)
+	elif kind == "melee":
+		X = Vector3(0.0, -0.75, -0.66).normalized(); Gp = Vector3(-0.22, 0.13, 0.16)
+	else:
+		X = Vector3(0.0, 0.8, -0.6).normalized(); Gp = Vector3(-0.18, -0.36, 0.12)
+	var Z := Vector3(-1, 0, 0)
+	var Y := Z.cross(X).normalized()
+	if id == "fisarmonica": Y = Vector3.UP
+	Z = X.cross(Y)
+	var B := Basis(X, Y, Z) * Basis.from_scale(Vector3.ONE * k)
+	return Transform3D(B, Gp - B * _grip_pt(id, "g"))
+
+# posizione dell'arma rispetto al corpo (metri del modello: x avanti, y su, z a destra):
+# il punto 'anchor' dell'arma sta in 'pos' e l'arma punta lungo X, con il suo "sopra" verso up
+func _wxf(k: float, anchor: Vector3, pos: Vector3, X: Vector3, up := Vector3.UP) -> Transform3D:
+	X = X.normalized()
+	var Y := (up - X * up.dot(X)).normalized()
+	var B := Basis(X, Y, X.cross(Y)) * Basis.from_scale(Vector3.ONE * k)
+	return Transform3D(B, pos - B * anchor)
+
+# a riposo e in mira l'arma si mette dove deve stare e le mani la vanno a prendere (IK);
+# nei colpi da mischia comanda il braccio (pose a mano) e l'arma lo segue
+func _place_held(a: Actor3D, p, w: Node3D, id: String, kind: String, dt: float) -> void:
+	var two: bool = GRIP.get(id, {}).has("s")
+	var xf: Transform3D
+	var wt := 1.0
+	if kind == "ranged":
+		var aw: float = a.get_meta("aimw", 0.0)
+		var rc: float = p.recoil
+		var lo := _wxf(HOLD_RANGED, _grip_pt(id, "g"), Vector3(0.22, 1.0, 0.18), Vector3(0.85, -0.35, -0.3))
+		var hi: Transform3D
+		if id == "tromba":
+			hi = _wxf(HOLD_RANGED, Vector3(-1.0 / 35.0, 0, 0), Vector3(0.16 - rc * 0.03, 1.6, 0.0), Vector3(1, 0.05 + rc * 0.2, 0))
+		elif two:
+			hi = _wxf(HOLD_RANGED, _grip_pt(id, "g"), Vector3(0.34 - rc * 0.07, 1.22, 0.13), Vector3(1, rc * 0.3, 0))
+		else:
+			hi = _wxf(HOLD_RANGED, _grip_pt(id, "g"), Vector3(0.45 - rc * 0.08, 1.3, 0.12), Vector3(1, 0.08 + rc * 0.3, 0))
+		xf = lo.interpolate_with(hi, aw)
+	else:
+		# in guardia finché non colpisci: a due mani di traverso davanti al corpo, a una mano alzata davanti
+		var idle: bool = p.swing == null and p.chg == null and p.sup == null
+		wt = move_toward(a.get_meta("rw", 0.0), 1.0 if idle else 0.0, dt * (6.0 if idle else 30.0))
+		a.set_meta("rw", wt)
+		if wt <= 0.001: return
+		if id == "fisarmonica":
+			xf = _wxf(HOLD_MELEE, _grip_pt(id, "g"), Vector3(0.3, 1.18, 0.34), Vector3(0, 0, 1))
+		elif id == "motosega":
+			xf = _wxf(HOLD_MELEE, _grip_pt(id, "g"), Vector3(0.22, 1.0, 0.18), Vector3(1, -0.15, -0.12))
+		elif not two:
+			xf = _wxf(HOLD_MELEE, _grip_pt(id, "g"), Vector3(0.24, 1.02, 0.26), Vector3(0.5, 0.8, -0.05))
+		else:
+			xf = _wxf(HOLD_MELEE, _grip_pt(id, "g"), Vector3(0.2, 0.95, 0.2), Vector3(0.7, 0.45, -0.5))
+	var W := a.global_transform * xf
+	a.ik("D", W * _grip_pt(id, "g"), a.global_basis * Vector3(-0.3, -1.0, 0.7), wt)
+	w.global_transform = w.global_transform.interpolate_with(W, wt)
+
+# il braccio destro va a riporre l'arma e a prendere l'altra dove stanno sulla schiena
+func _swap_arm(a: Actor3D, p, k: float) -> void:
+	var hand: Node3D = a.joints.get("ManoD")
+	var chest: Node3D = a.joints.get("Petto")
+	if hand == null or chest == null: return
+	var ids := {melee = [p.melee.id, HOLD_MELEE], ranged = [p.ranged.id, HOLD_RANGED]}
+	var hf: Array = ids[p.hand]
+	var ht: Array = ids[p.swapTo]
+	var Hf: Vector3 = chest.global_transform * _holster_xf(p.hand, hf[0], hf[1]) * _grip_pt(hf[0], "g")
+	var Ht: Vector3 = chest.global_transform * _holster_xf(p.swapTo, ht[0], ht[1]) * _grip_pt(ht[0], "g")
+	var R0 := hand.global_position
+	var tgt: Vector3
+	if k < SWAP_PUT: tgt = R0.lerp(Hf, ease(k / SWAP_PUT, -2.0))
+	elif k < SWAP_GRAB: tgt = Hf.lerp(Ht, ease((k - SWAP_PUT) / (SWAP_GRAB - SWAP_PUT), -2.0))
+	else: tgt = Ht.lerp(R0, ease((k - SWAP_GRAB) / (1.0 - SWAP_GRAB), -2.0))
+	a.ik("D", tgt, a.global_basis * Vector3(-0.4, -1.0, 0.8))
 
 # campiona la lama (dal manico alla punta) mentre fende: ne esce una scia 3D attaccata all'arma vera
 func _blade_trail(pid: int, p, w: Node3D, mk: String, t: float) -> void:
@@ -860,9 +986,11 @@ func _sync_entities() -> void:
 		if n != null:
 			n.position = Vector3((x + dx) / K, 0, y / K)
 			n.scale = Vector3.ONE * size
-			if o.type == "swing":
+			if o.type == "swing" or o.type == "musico":
 				var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
-				if ap and not ap.is_playing(): ap.play("idle")
+				if ap and not ap.is_playing():
+					ap.play("idle")
+					if o.type == "musico": ap.seek(o.seed * 0.013, true)   # non tutti a tempo uguale
 			var on: bool = blink
 			if n.get_meta("blink", false) != on:
 				n.set_meta("blink", on)
@@ -900,9 +1028,14 @@ func _sync_entities() -> void:
 	# giocatori
 	for p in G.players:
 		var key: String = p.sprite if p.sprite != "" else "giocatore%d" % (p.idx + 1)
+		# a Villa Angeli (zona sicura) casco e maschera si tolgono
+		if G.mode == "hub" and p.sprite == "" and Models.has(key + "_sicuro"): key += "_sicuro"
 		var pid: int = p.get_instance_id()
-		var anim := "down" if p.down else ("dash" if p.dashT > 0 else ("run" if p.moving else "idle"))
 		var a := _actor(pid, key)
+		# corre finché non si è fermato davvero (niente sfarfallio corsa/attesa quando rallenta o riparte)
+		var mvT: float = 0.15 if p.moving else (a.get_meta("mvT", 0.0) - dt if a != null else 0.0)
+		if a != null: a.set_meta("mvT", mvT)
+		var anim := "down" if p.down else ("dash" if p.dashT > 0 else ("run" if mvT > 0 else "idle"))
 		if a != null:
 			var sc: float = p.r / 16.0 * CS
 			match anim:
@@ -920,17 +1053,31 @@ func _sync_entities() -> void:
 			a.tick(dt, Vector3(p.x / K, 0, p.y / K), face, sc, 60.0 if spin_turn else 22.0)
 			a.visible = not (p.inv > 0 and p.dashT <= 0 and not p.down and sin(t * 40) > 0.6)
 			a.set_alpha((0.35 + sin(t * 6) * 0.1) if p.ghost else 1.0)
-			# armi davvero impugnate: corpo a corpo nella destra, distanza nella sinistra
+			# un'arma in mano (destra, con la sinistra sull'impugnatura se è a due mani), l'altra a tracolla
 			if armed:
 				var mk: String = "w_" + p.melee.id
-				var w := _weapon(pid * 4 + 1, mk)
-				if w != null:
-					a.hold("D", w, HOLD_MELEE)
-					_blade_trail(pid, p, w, mk, t)
 				var rk: String = "w_" + p.ranged.id
+				var wm := _weapon(pid * 4 + 1, mk)
 				var w2 := _weapon(pid * 4 + 2, rk)
-				if w2 != null:
-					a.hold("S", w2, HOLD_RANGED)
+				var ih := _inhand(p)
+				var sk := _swap_k(p)
+				var wh: Node3D = null
+				var hid := ""
+				for q in [["melee", wm, p.melee.id, HOLD_MELEE], ["ranged", w2, p.ranged.id, HOLD_RANGED]]:
+					var w: Node3D = q[1]
+					if w == null: continue
+					if q[0] == ih:
+						a.hold_grip("D", w, q[3], _grip_pt(q[2], "g"), Basis(Vector3.UP, deg_to_rad(GRIP.get(q[2], {}).get("rot", 0.0))))
+						wh = w; hid = q[2]
+					else:
+						a.attach("Petto", w, _holster_xf(q[0], q[2], q[3]))
+				if sk >= 0.0: _swap_arm(a, p, sk)
+				elif wh != null: _place_held(a, p, wh, hid, ih, dt)
+				if wh != null and GRIP.get(hid, {}).has("s") and (sk < 0.0 or sk > 0.85):
+					var w8: float = 1.0 if sk < 0.0 else (sk - 0.85) / 0.15
+					a.ik("S", wh.global_transform * _grip_pt(hid, "s"), a.global_basis * Vector3(-0.3, -1.0, -0.7), w8)
+				if ih == "melee" and wm != null: _blade_trail(pid, p, wm, mk, t)
+				if ih == "ranged" and w2 != null:
 					if a.get_meta("aimw", 0.0) > 0.97:
 						# bocca dell'arma nel mondo -> dove nascono proiettili e vampate (avanti, di lato, quota)
 						var tip: Vector3 = w2.global_transform * Vector3(Models.info(rk).bbox[3], 0, 0)

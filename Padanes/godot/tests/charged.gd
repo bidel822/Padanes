@@ -40,6 +40,7 @@ func _process(_d: float) -> void:
 		P.swing = null; P.lunge = 0
 		if melee: P.meleeIdx = k
 		else: P.rangedIdx = k - nm
+		P.hand = "melee" if melee else "ranged"; P.swapT = 0.0
 		var i := 0
 		var dir := Vector2(cos(P.aim), sin(P.aim))
 		for e in G.enemies:

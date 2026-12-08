@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import umanoidi as U  # noqa: E402
 from umanoidi import pivot, ellipsoid, loft, tube, rbox, torus, plain, cloth, lin, d  # noqa: E402
+from atlas import X, Y, Z  # noqa: E402
 
 P = lambda name, col, **kw: plain(name, lin(col), **kw)  # noqa: E731
 EYE = lambda: plain('Occhi zombi', (0.05, 0.04, 0), emit=lin('#ffe14a'), strength=10.0)  # noqa: E731
@@ -273,7 +274,7 @@ def m_ciclista():
     spec = dict(kind='zombie', skin='#93a17c', shirt='#2bb673', pants='#2a2a3a', hat='helmet')
     U.build(spec)
     root = U.PIV['Radice']
-    red = P('Telaio bici', '#c02020', rough=0.35, metal=0.4)
+    red = P('Telaio bici', '#2e5a36', rough=0.45, metal=0.4)
     tyre = P('Gomma', '#222222', rough=0.7)
     for x in (-0.5, 0.5):
         torus(f'Ruota{x}', 0.3, 0.025, tyre, root, (x, 0, 0.33), rot=(d(90), 0, 0))
@@ -351,6 +352,88 @@ def pose(style, anim, i, n):
             R(f'Spalla{side}', x=d(6 * k), y=d(-70)); R(f'Gomito{side}', y=d(-10))
 
 
+# ------------------------------------------------------------------ tavole texture (art/texture_zombi)
+H = lambda i: (i, 0, 0, 0.5, 1)  # noqa: E731  meta' sinistra di un riquadro
+K = lambda i: (i, 0.5, 0, 1, 1)  # noqa: E731  meta' destra
+TEX = {
+    'cane': ('cane', ('Occhio', 'Piaga'), [
+        dict(objs=('Testa', 'Muso', 'Orecchio'), mode='head', f=0, p=1, b=2, left=True),
+        dict(objs=('Corpo',), mode='side', L=(3, 0, 0, 1, 0.62), R=(4, 0, 0, 1, 0.62), lh=True, rh=True),
+        dict(objs=('Zampa',), mode='limb', box=[H(5), K(5), H(6), K(6)]),
+        dict(objs=('Coda',), mode='limb', box=7)]),
+    'nutria': ('nutria_zanzara', ('Occhio',), [
+        dict(objs=('Testa',), mode='head', f=0, p=1, b=2, left=True),
+        dict(objs=('Corpo',), mode='topbot', top=(8, 0.12, 0, 0.9, 1), bot=(5, 0.1, 0, 0.62, 1), dir='L'),
+        dict(objs=('Zampa',), mode='limb', box=[3, 4, 6, 7]),
+        dict(objs=('Coda',), mode='limb', box=9, dir='R')]),
+    'zanzara': ('nutria_zanzara', ('Occhio', 'Banda'), [
+        dict(objs=('Testa',), mode='head', f=10, p=11, b=10, left=True),
+        dict(objs=('Proboscide',), mode='limb', box=16),
+        dict(objs=('Torace', 'Addome'), mode='topbot', top=(12, 0.13, 0.22, 0.37, 1), bot=(12, 0.63, 0.22, 0.87, 1), dir='U'),
+        dict(objs=('AlaS', 'AlaD'), mode='planar', box=13, right=-X, up=Y, stretch=True),
+        dict(objs=('Zampa',), mode='limb', box=[H(15), K(15)])]),
+    'moscone': ('moscone', ('Occhio',), [
+        dict(objs=('Testa',), mode='head', f=0, p=1, b=2, left=True),
+        dict(objs=('Torace', 'Addome'), mode='topbot', top=(3, 0.12, 0.18, 1, 0.82), bot=(4, 0.12, 0.18, 1, 0.82), dir='L'),
+        dict(objs=('AlaS', 'AlaD'), mode='planar', box=5, right=-X, up=Y, stretch=True),
+        dict(objs=('Zampa',), mode='limb', box=[6, 7, 8])]),
+    'piccione': ('piccione', ('Occhio',), [
+        dict(objs=('Testa',), mode='head', f=0, p=1, b=2, left=True),
+        dict(objs=('Corpo', 'Coda'), mode='topbot', top=(3, 0.14, 0, 1, 1), bot=(4, 0.14, 0, 1, 1), dir='L'),
+        dict(objs=('AlaS', 'AlaD'), mode='planar', box=5, right=-X, up=Y, stretch=True)]),
+    'palloncino': ('palloncino', ('Occhio', 'Bocca'), [
+        dict(objs=('Pallone', 'Nodo'), mode='head', f=4, p=0, b=1, frame='Gira', fthr=0.05)]),
+    'cavallino': ('cavallino', ('Occhio',), [
+        dict(objs=('Corpo', 'Testa', 'Criniera'), mode='side', L=(0, 0, 0, 1, 0.62), R=(1, 0, 0, 1, 0.62), lh=True, rh=False),
+        dict(objs=('Testa bimbo',), mode='head', sheet='bimbo', f=0, p=1, b=2, left=True),
+        dict(objs=('Busto bimbo',), mode='fb', sheet='bimbo', f=3, b=4),
+        dict(objs=('Braccio bimbo',), mode='limb', sheet='bimbo', box=10)]),
+    'papera': ('papera', ('Occhio',), [
+        dict(objs=('Testa', 'Becco'), mode='head', f=0, p=1, b=2, left=False),
+        dict(objs=('Corpo', 'Coda'), mode='topbot', top=(3, 0.1, 0, 1, 1), bot=(4, 0.1, 0, 1, 1), dir='L'),
+        dict(objs=('Ala',), mode='side', L=5, R=6, lh=False, rh=True, stretch=True)]),
+    'forma': ('forma', ('Marchio',), [
+        dict(objs=('Forma',), mode='wrap', box=5, axis=Y),
+        dict(objs=('Faccia0', 'Faccia-'), mode='disc', pos=0, neg=2, axis=Y, stretch=True)]),
+    'mucca': ('mucca', ('Occhio', 'Macchia', 'Piaga'), [
+        dict(objs=('Testa', 'Muso'), mode='head', f=0, p=1, b=2, left=True),
+        dict(objs=('Corpo',), mode='side', L=(3, 0, 0, 1, 0.66), R=(4, 0, 0, 1, 0.66), lh=True, rh=False),
+        dict(objs=('Mammella',), mode='planar', box=13, right=Y, up=X, stretch=True),
+        dict(objs=('Zampa',), mode='limb', box=[H(5), K(5), 6, 7]),
+        dict(objs=('Coda',), mode='limb', box=8)]),
+    'medusa': ('medusa', ('Occhio',), [
+        dict(objs=('Campana',), mode='dome', top=0, side=1, bot=2, glow=0.5),
+        dict(objs=('Tentacolo',), mode='limb', box=[3, 4, 5, 6, 7, 8, 9], glow=0.4)]),
+    'porcellino': ('porcellino', ('Occhio',), [
+        dict(objs=('Testa', 'Grugno', 'Orecchio'), mode='head', f=0, p=1, b=2, left=True),
+        dict(objs=('Corpo',), mode='side', L=(4, 0, 0, 1, 0.68), R=(4, 0, 0, 1, 0.68), lh=True, rh=True),
+        dict(objs=('Zampa',), mode='limb', box=[7, 8, 9, 10])]),
+    'faldone': ('scartoffia_faldone', ('Etichetta', 'Anello'), [
+        dict(objs=('Faldone',), mode='cube', faces={'-y': 0, '+y': 0, 'x': 1, 'z': 1}, stretch=True),
+        dict(objs=('Foglio',), mode='planar', box=3, right=X, up=Z, stretch=True)]),
+    'scartoffia': ('scartoffia_faldone', ('Riga', 'Timbro'), [
+        dict(objs=('Foglio',), mode='cube', faces={'-y': 3, '+y': 4, 'x': 3, 'z': 3}, stretch=True)]),
+}
+
+
+def texture(key):
+    """Tavola della creatura sulle sue parti (posa di riposo)."""
+    import atlas
+    for e in U.PIV.values():
+        e.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+    if key == 'ciclista':
+        atlas.apply('ciclista', U.COLL)
+        return
+    if key not in TEX:
+        return
+    sheet, drop, rules = TEX[key]
+    if not os.path.exists(os.path.join(atlas.SRC, 'pronte', sheet + '.png')):
+        return
+    ns = dict(X=atlas.X, Y=atlas.Y, Z=atlas.Z)
+    atlas.apply_rules(sheet, U.COLL, rules, drop=drop)
+
+
 def run(keys, preview=False, glb=False):
     out = {}
     for key in keys:
@@ -365,6 +448,7 @@ def run(keys, preview=False, glb=False):
         fn()
         if glb:
             import glb_export as GX
+            texture(key)
             GX.bake_anims(list(U.PIV.values()), ANIMS, lambda a, i, n: pose(style, a, i, n))
             pose(style, 'move', 0, 8)
             out[key] = GX.export(key, U.COLL, ANIMS, {'kind': 'creature', 'style': style})

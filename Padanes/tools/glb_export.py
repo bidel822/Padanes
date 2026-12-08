@@ -53,6 +53,8 @@ def simplify_material(m):
     """Riscrive la rete del materiale in una forma che l'esportatore glTF capisce per intero."""
     if m is None:
         return
+    if m.get('_atlas'):
+        return  # tavole texture degli zombi: restano a piena risoluzione
     nt = m.node_tree
     if m.get('_glb'):
         for n in nt.nodes:
@@ -115,6 +117,17 @@ def simplify_material(m):
 CYCLIC = {'idle', 'walk', 'run', 'move', 'spin', 'down'}
 
 
+def _fcurves(act):
+    out = []
+    for layer in getattr(act, 'layers', []):
+        for strip in layer.strips:
+            for cb in getattr(strip, 'channelbags', []):
+                out.extend(cb.fcurves)
+    if not out and hasattr(act, 'fcurves'):
+        out = list(act.fcurves)
+    return out
+
+
 def bake_anims(pivots, anims, pose_fn):
     """pivots: lista di oggetti empty; anims: {nome: n_pose}; pose_fn(nome, i, n) mette in posa.
     Ogni animazione diventa una traccia NLA col proprio nome su ogni perno (l'esportatore le unisce)."""
@@ -126,7 +139,9 @@ def bake_anims(pivots, anims, pose_fn):
         # scatto) finiscono sull'ultima e l� restano
         frames = [(i, 1 + i * FPP) for i in range(n)]
         if name in CYCLIC:
-            frames.append((0, 1 + n * FPP))
+            # i cicli si cuociono fotogramma per fotogramma (fase continua) con interpolazione lineare:
+            # le maniglie di Bézier ai capi del ciclo farebbero rallentare il passo a ogni giro
+            frames = [(f / FPP, 1 + f) for f in range(n * FPP + 1)]
         for i, f in frames:
             pose_fn(name, i, n)
             bpy.context.view_layer.update()
@@ -137,6 +152,10 @@ def bake_anims(pivots, anims, pose_fn):
             ad = ob.animation_data
             act = ad.action
             act.name = f'{name}|{ob.name}'
+            if name in CYCLIC:
+                for fc in _fcurves(act):
+                    for kp in fc.keyframe_points:
+                        kp.interpolation = 'LINEAR'
             tr = ad.nla_tracks.new(); tr.name = name
             st = tr.strips.new(name, 1, act)
             try:
@@ -145,10 +164,43 @@ def bake_anims(pivots, anims, pose_fn):
                 pass
             ad.action = None
     scn.frame_start = 1
+    scn.frame_end = 1 + max(anims.values()) * FPP
 
 
 # ------------------------------------------------------------------ esportazione
 _INDEX = {}
+
+
+def fix_first_samples(path):
+    """L'esportatore glTF (modo NLA_TRACKS) scrive nel primo campione di ogni traccia la posa rimasta
+    dall'animazione precedente: un sobbalzo a ogni giro del ciclo. Qui lo si sostituisce: nei cicli con
+    l'ultimo campione (che è la stessa posa d'inizio), nelle azioni col secondo."""
+    import struct
+    with open(path, 'rb') as f:
+        data = bytearray(f.read())
+    jl = struct.unpack_from('<I', data, 12)[0]
+    J = json.loads(bytes(data[20:20 + jl]))
+    bin0 = 20 + jl + 8
+    comps = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+    done = set()
+    for an in J.get('animations', []):
+        cyc = an.get('name') in CYCLIC
+        for smp in an['samplers']:
+            ai = smp['output']
+            if ai in done:
+                continue
+            done.add(ai)
+            acc = J['accessors'][ai]
+            if acc.get('componentType') != 5126 or acc['count'] < 3:
+                continue
+            bv = J['bufferViews'][acc['bufferView']]
+            n = comps[acc['type']]
+            stride = bv.get('byteStride', 4 * n)
+            off = bin0 + bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
+            src = off + stride * ((acc['count'] - 1) if cyc else 1)
+            data[off:off + 4 * n] = data[src:src + 4 * n]
+    with open(path, 'wb') as f:
+        f.write(bytes(data))
 
 
 def export(key, coll, anims=None, extra=None):
@@ -173,10 +225,12 @@ def export(key, coll, anims=None, extra=None):
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
               export_cameras=False, export_lights=False, export_image_format='WEBP', export_animations=bool(anims))
     if anims:
-        kw.update(export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_frame_step=1,
+        kw.update(export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_frame_step=1, export_frame_range=True, export_anim_slide_to_zero=True,
                   export_optimize_animation_size=True)
     with bpy.context.temp_override(selected_objects=objs, active_object=objs[0]):
         bpy.ops.export_scene.gltf(**kw)
+    if anims:
+        fix_first_samples(path)
     info = {'anims': {k: v for k, v in (anims or {}).items()}, 'fpp': FPP}
     # ingombro in metri (assi di Blender: x avanti/destra, y nord, z su) per adattare le collisioni
     bpy.context.view_layer.update()

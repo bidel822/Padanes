@@ -5,3 +5,11 @@ __pycache__/
 godot/shots/c_*
 godot/shots/s_*
 godot/shots/k_*
+godot/shots/g_*
+godot/shots/m_*
+godot/shots/liscio*
+godot/shots/verro*
+# riquadri numerati delle tavole (si rigenerano con tools/tavole.py --overlay)
+art/texture_zombi/overlay/
+# file temporanei di Windows accanto alle DLL degli addon
+~*.TMP

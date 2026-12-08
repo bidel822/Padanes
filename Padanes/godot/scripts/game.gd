@@ -75,6 +75,7 @@ const PROPS := {
 	capanno = {shape = "rect", w = 135, h = 60}, pressa = {shape = "rect", w = 140, h = 40}, piramide = {shape = "circle", r = 30},
 	bagnino = {shape = "rect", w = 60, h = 40}, botti = {shape = "rect", w = 110, h = 40}, cuccagna = {shape = "circle", r = 18, over = true},
 	barile = {shape = "circle", r = 17}, silos = {shape = "circle", r = 55},
+	palco = {shape = "rect", w = 400, h = 230}, musico = {shape = "circle", r = 16},
 }
 const STRUTTURE := {
 	"resid": {centro = "bus", cy = 520, sparse = ["edicola", "fontanella", "fioriera"], n = [1, 2]},
@@ -101,6 +102,7 @@ func prop_key(o: Dictionary) -> String:
 		"pool": return "p_pool_boss" if o.w > 600 else "p_pool"
 		"monumento": return "p_monumento_sindaco" if o.get("sindaco", false) else "p_monumento"
 		"barile": return "p_barile_" + o.get("variant", "bidone")
+		"musico": return "p_musico_" + o.get("v", "sax")
 	return "p_" + o.type
 
 const GRADES := {
@@ -257,7 +259,11 @@ func build_room(kind: String, zi: int, ri: int) -> Dictionary:
 			"caseificio":
 				for q in [[260, 330], [1340, 330], [260, 800], [1340, 800]]: add.call("vat", q[0], q[1])
 			"sagra":
-				add.call("speaker", 360, 250); add.call("speaker", 1180, 250); add.call("longtable", 300, 800); add.call("longtable", 1300, 800)
+				# palco dell'orchestra (scenografia): pedana fino al muro, tre musicisti che suonano
+				add.call("palco", 400, 115, {w = 400.0, h = 230.0})
+				for q in [["sax", -112.0], ["cantante", 0.0], ["basso", 112.0]]: add.call("musico", 400 + q[1], 118, {v = q[0]})
+				R.lights.append({x = 400.0, y = 150.0, r = 360.0, color = "#ff8ae0"})
+				add.call("speaker", 1180, 250); add.call("longtable", 300, 800); add.call("longtable", 1300, 800)
 			"comune":
 				for q in [[350, 330], [1250, 330], [350, 760], [1250, 760]]: add.call("column", q[0], q[1])
 			"sanlorenzo":

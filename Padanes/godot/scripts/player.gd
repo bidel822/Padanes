@@ -25,6 +25,9 @@ var muz := Vector3(30, 0, 22)   # bocca dell'arma a distanza: avanti, di lato, q
 var chg = null; var shieldT := 0.0; var orbA := 0.0; var orbHits := {}; var beatN := 0
 var dashDir := 0.0; var dashFade := 0.0; var _trail = null; var yank = null
 var sprite := ""
+# arma in mano: l'altra sta a tracolla sulla schiena. Cambiarla richiede di riporla e di estrarre l'altra
+const SWAP := 0.3
+var hand := "melee"; var swapT := 0.0; var swapTo := ""; var bufM := 0.0; var bufR := 0.0
 
 func _init(i: int, d: String) -> void:
 	idx = i; dev = d; r = 16
@@ -145,7 +148,9 @@ func update(dt: float, c: Dictionary) -> void:
 		if mm > 0.2: aim = atan2(iy, ix)
 		var t = G.auto_aim_target(self, aim)
 		if t != null and (c.melee or c.ranged or c.meleeP or c.rangedP): aim = U.ang_to(self, t)
-	if c.superP and sup == null and superE >= 1 and G.combatAllowed and dashT <= 0: Supers.start_super(self)
+	if c.superP and sup == null and superE >= 1 and G.combatAllowed and dashT <= 0:
+		hand = "melee"; swapT = 0.0
+		Supers.start_super(self)
 	if sup != null:
 		var S: Dictionary = Supers.get_def(sup.id)
 		S.update.call(self, dt, sup, c); sup.t += dt
@@ -196,14 +201,27 @@ func update(dt: float, c: Dictionary) -> void:
 	var hr: bool = c.ranged or c.rangedP
 	holdM = holdM + dt if hm else 0.0
 	holdR = holdR + dt if hr else 0.0
+	# cambio d'arma: il colpo chiesto con l'altra arma parte appena è in mano (il tasto non va perso)
+	bufM = SWAP + 0.15 if c.meleeP else maxf(0.0, bufM - dt)
+	bufR = SWAP + 0.15 if c.rangedP else maxf(0.0, bufR - dt)
+	if swapT > 0:
+		swapT -= dt
+		if swapT <= 0: hand = swapTo
+	elif G.combatAllowed and swing == null and chg == null:
+		var want := "melee" if (hm or bufM > 0) else ("ranged" if (hr or bufR > 0) else "")
+		if want != "" and want != hand:
+			swapTo = want; swapT = SWAP; Sfx.play("swing")
+	var mP: bool = (c.meleeP or bufM > 0) and swapT <= 0 and hand == "melee"
+	var rP: bool = (c.rangedP or bufR > 0) and swapT <= 0 and hand == "ranged"
 	if not G.combatAllowed or dashT > 0: chg = null
 	elif chg != null: update_charge(dt, hm if chg.kind == "melee" else hr)
+	elif swapT > 0: pass
 	else:
-		if c.meleeP and atkCd <= 0: start_swing()
-		elif c.rangedP and rangedCd <= 0 and swing == null: fire()
-		elif holdM > D.CHARGE_DELAY and swing == null: chg = {kind = "melee", t = holdM, full = false, tick = 0.0}
-		elif holdR > D.CHARGE_DELAY and swing == null: chg = {kind = "ranged", t = holdR, full = false, tick = 0.0}
-		elif hm and atkCd <= 0: start_swing()
+		if mP and atkCd <= 0: bufM = 0.0; start_swing()
+		elif rP and rangedCd <= 0 and swing == null: bufR = 0.0; fire()
+		elif holdM > D.CHARGE_DELAY and swing == null and hand == "melee": chg = {kind = "melee", t = holdM, full = false, tick = 0.0}
+		elif holdR > D.CHARGE_DELAY and swing == null and hand == "ranged": chg = {kind = "ranged", t = holdR, full = false, tick = 0.0}
+		elif hm and atkCd <= 0 and hand == "melee": start_swing()
 	if swing != null: update_swing(dt)
 	else: weaponAng = lerpf(weaponAng, weaponAng + angle_difference(weaponAng, aim + (0.5 if cos(aim) < 0 else -0.5)), 1 - exp(-14 * dt))
 	_decay_slash(dt)

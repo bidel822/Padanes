@@ -38,29 +38,43 @@ SPECS = {
 for i, (c, s) in enumerate([('#8a4a6a', '#ff6b8b'), ('#4a5a6a', '#ff9a2a'), ('#222230', '#f4f4f4'), ('#e8e8e8', '#8cff8a'),
                             ('#6a2a3a', '#c03a6a'), ('#f4f4ec', '#ffd86a'), ('#b02a8a', '#ff6ad0')], start=1):
     SPECS[f'npc{i}'] = dict(kind='mask', coat=c, scarf=s, lens='#99ffee', anims={'idle': 8})
+SPECS['npc8'] = dict(kind='mask', coat='#5a6a3a', scarf='#d8a040', lens='#99ffee', anims={'idle': 8})  # Ivano
+# a viso scoperto in Villa Angeli; in --glb giocatori e sopravvissuti li costruisce tools/personaggi_vivi.py
+for _n in (1, 2):
+    SPECS[f'giocatore{_n}_sicuro'] = dict(SPECS[f'giocatore{_n}'])
 # zombi: stessi campi di "look" in js/data.js
 ZLOOKS = {
-    'ciabattone': dict(skin='#8fa77a', shirt='#c98fbf', pants='#6a5c7a', hat='curlers', extra='slippers'),
+    'ciabattone': dict(skin='#8fa77a', shirt='#c98fbf', pants='#6a5c7a', extra='slippers'),
     'postino': dict(skin='#97a983', shirt='#4a6aa8', pants='#2e3a5a', hat='cap', capColor='#2e3a5a', extra='bag'),
     'muratore': dict(skin='#8ea07a', shirt='#ff8a1e', pants='#4a4a3a', hat='helmet', extra='vest', big=True),
-    'bimbo': dict(skin='#9ab884', shirt='#ffd23a', pants='#3a7ad0', hat='propeller', small=True),
+    'bimbo': dict(skin='#9ab884', shirt='#ffd23a', pants='#3a7ad0', hat='cap', capColor='#c8b090', small=True),
     'pescatore': dict(skin='#869c78', shirt='#5a7a4a', pants='#3a4a3a', hat='bucket', extra='rod', ortho=4.0),
-    'commesso': dict(skin='#8aa07c', shirt='#e03a3a', pants='#2a2a3a', extra='apron', big=True),
+    'commesso': dict(skin='#8aa07c', shirt='#e03a3a', pants='#2a2a3a', hat='cap', capColor='#e8e0c8', extra='apron', big=True),
     'scaffalista': dict(skin='#94a57e', shirt='#ffffff', pants='#5a5a6a', hat='cap', capColor='#e03a3a'),
-    'nuotatore': dict(skin='#86a88a', shirt=None, pants='#2a60c0', hat='swimcap', extra='floaties'),
+    'nuotatore': dict(skin='#86a88a', shirt=None, pants='#2a60c0', hat='swimcap'),
     'tuffatore': dict(skin='#7fa38a', shirt=None, pants='#d02a2a', hat='goggles'),
     'impiegato': dict(skin='#8f9f80', shirt='#d8d8c8', pants='#3a3a4a', extra='tie'),
     'vigile': dict(skin='#8b9c7c', shirt='#1a2a4a', pants='#1a2a4a', hat='vigile', extra='belt', big=True),
-    'giardiniere': dict(skin='#8fa37c', shirt='#3a7a3a', pants='#5a4a3a', hat='cap', capColor='#2a5a2a', extra='strimmer'),
-    'signora': dict(skin='#93a483', shirt='#8a5a8a', pants='#4a3a4a', hat='headscarf', extra='trolley'),
+    'giardiniere': dict(skin='#8fa37c', shirt='#3a7a3a', pants='#5a4a3a', hat='bucket', extra='strimmer'),
+    'signora': dict(skin='#93a483', shirt='#8a5a8a', pants='#4a3a4a', extra='trolley', skirt=0.62),
     'clown': dict(skin='#b4c8a0', shirt='#ff3a6a', pants='#3a7aff', hat='clown', extra='ruff'),
-    'cacciatore': dict(skin='#869c78', shirt='#ff7a1a', pants='#4a4a2a', hat='bucket', gun='rifle'),
-    'macellaio': dict(skin='#8aa07c', shirt='#e8e8e8', pants='#3a3a4a', hat='chef', extra='apron', gun='cleaver', big=True),
+    'cacciatore': dict(skin='#869c78', shirt='#ff7a1a', pants='#4a4a2a', hat='cap', capColor='#5a6a3a', gun='rifle'),
+    'macellaio': dict(skin='#8aa07c', shirt='#e8e8e8', pants='#3a3a4a', hat='swimcap', extra='apron', gun='cleaver', big=True),
     'garzone': dict(skin='#8fa47e', shirt='#f4f4ec', pants='#e8e8e0', hat='swimcap', extra='apron'),
-    'ballerini': dict(skin='#94a884', shirt='#d02a6a', pants='#2a2a3a', extra='ruff'),
-    'rezdora': dict(skin='#93a483', shirt='#4a6a9a', pants='#3a3a4a', hat='headscarf', extra='apron'),
+    'ballerini': dict(skin='#94a884', shirt='#d02a6a', pants='#2a2a3a', skirt=0.42),
+    'rezdora': dict(skin='#93a483', shirt='#4a6a9a', pants='#3a3a4a', hat='headscarf', extra='apron', skirt=0.62),
     'fisarmonica': dict(skin='#8a9e7c', shirt='#1a1a2a', pants='#1a1a2a', extra='accordion'),
-    'ubriaco': dict(skin='#a0a07c', shirt='#7a2a3a', pants='#3a3a2a', hat='cap', capColor='#c03030', gun='bottle'),
+    'ubriaco': dict(skin='#a0a07c', shirt='#7a2a3a', pants='#3a3a2a', gun='bottle'),
+}
+# tavola texture di ogni zombi (art/texture_zombi/<nome>.jpg) quando il nome e' diverso, e ritocchi
+TAVOLE = {'fisarmonica': 'fisarmonicista'}
+ATLAS_OPTS = {
+    'fisarmonica': dict(keep=('Tastiera',)),
+    'clown': dict(drop_extra=('Cono', 'Pompon')),
+    'commesso': dict(extra=('Grembiule',)),
+    'garzone': dict(extra=('Grembiule',)),
+    'rezdora': dict(extra=('Grembiule',)),
+    'macellaio': dict(extra=('Grembiule',)),
 }
 for k, v in ZLOOKS.items():
     SPECS[k] = dict(kind='zombie', anims=ZOMB, **v)
@@ -232,6 +246,10 @@ def build(spec):
     else:
         pivot('Falde', hips)
         loft('Bacino', [(-0.1, 0.13, 0.15, 0), (0.06, 0.14, 0.165, 0)], M['pants'], hips)
+        if spec.get('skirt'):
+            # gonna svasata dal fianco all'orlo (frazione della gamba)
+            zb = 0.06 - 0.9 * spec['skirt']
+            loft('Gonna', [(zb, 0.2 + 0.06 * spec['skirt'], 0.23 + 0.07 * spec['skirt'], 0.01), ((zb + 0.06) / 2, 0.17, 0.2, 0.005), (0.07, 0.145, 0.17, 0)], M['pants'], hips)
     chest = pivot('Petto', spine, (0, 0, 0.42))
     neck = pivot('Collo', chest, (0.015, 0, 0.1))
     head = pivot('Testa', neck, (0, 0, 0.13))
@@ -372,7 +390,7 @@ def accessories(spec, M):
     elif extra == 'ruff':
         torus('Gorgiera', 0.11, 0.035, M['white'], Ch, (0.01, 0, 0.08), sc=(1, 1, 0.8))
     elif extra == 'accordion':
-        r = P('Fisarmonica', '#d02a2a', rough=0.3)
+        r = P('Fisarmonica', '#e8e2d4', rough=0.25)
         rbox('Mantice A', (0.08, 0.2, 0.26), r, Ch, (0.24, 0, -0.18), bevel=0.01)
         rbox('Soffietto', (0.12, 0.18, 0.24), P('Soffietto', '#222222'), Ch, (0.33, 0, -0.18), bevel=0.005)
         rbox('Mantice B', (0.08, 0.2, 0.26), r, Ch, (0.42, 0, -0.18), bevel=0.01)
@@ -552,12 +570,22 @@ def run(keys, preview=False, glb=False):
     done = {}
     co = None
     for key in keys:
+        if glb:
+            import personaggi_vivi as PV
+            if key in PV.VIVI:   # tuta/casco, viso scoperto e sopravvissuti con le tavole di art/texture_personaggi
+                done[key] = PV.export(key)
+                continue
         spec = SPECS[key]
         clear(); ROD[0] = False
         co = stage()
         build(spec)
         if glb:
             import glb_export as GX
+            tav = TAVOLE.get(key, key)
+            if spec['kind'] == 'zombie' and os.path.exists(os.path.join(ART, 'texture_zombi', 'pronte', tav + '.png')):
+                import atlas
+                reset(); bpy.context.view_layer.update()
+                atlas.apply(tav, COLL, **ATLAS_OPTS.get(key, {}))
             GX.bake_anims(list(PIV.values()), spec['anims'], lambda a, i, n: pose(a, i, n))
             reset()
             done[key] = GX.export(key, COLL, spec['anims'], {'kind': spec['kind']})

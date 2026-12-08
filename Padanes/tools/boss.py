@@ -293,44 +293,75 @@ def b_liscio():
 
 
 def b_verro():
-    pink = '#d8909a'
-    M = human(dict(skin=pink, shirt=None, pants='#a8606a'), 1.72)
-    H, Sc, Ch = U.PIV['Testa'], U.PIV['Schiena'], U.PIV['Petto']
-    hoof = P('Zoccoli', '#3a2a2a', rough=0.5)
-    for side in ('S', 'D'):
-        for o in hand_meshes(side):
-            o.data.materials[0] = hoof
-        for o in U.COLL.objects:
-            if o.type == 'MESH' and o.parent is U.PIV[f'Caviglia{side}']:
-                o.data.materials[0] = hoof
-    skin = M['skin']
-    ellipsoid('Pancione', (0.27, 0.27, 0.3), skin, Sc, (0.06, 0, 0.2))
-    ellipsoid('Pancia chiara', (0.18, 0.2, 0.2), P('Pancia chiara', '#e8b0b8', rough=0.55, sss=0.15), Sc, (0.17, 0, 0.17))
-    ellipsoid('Testone', (0.14, 0.13, 0.13), skin, H, (0.02, 0, 0.01))
-    tube('Grugno', 0.065, 0.06, 0.09, skin, H, (0.1, 0, -0.03), rot=(0, d(95), 0), down=False)
-    tube('Disco grugno', 0.06, 0.06, 0.01, P('Grugno', '#c07880', rough=0.5), H, (0.19, 0, -0.04), rot=(0, d(95), 0), down=False)
-    for sy in (0.022, -0.022):
-        ellipsoid(f'Narice{sy}', (0.008, 0.012, 0.018), P('Narici', '#4a2a2a'), H, (0.2, sy, -0.04), segs=8)
-        tube(f'Zanna{sy}', 0.014, 0.002, 0.08, P('Zanne', '#f4efe0', rough=0.35), H, (0.15, sy * 2.6, -0.08), rot=(d(-15 if sy > 0 else 15), d(-20), 0), down=False)
-    for sy in (0.09, -0.09):
-        ellipsoid(f'Orecchio{sy}', (0.06, 0.015, 0.075), skin, H, (-0.02, sy, 0.13), rot=(d(30 if sy > 0 else -30), d(-35), 0))
-    rbox('Marca auricolare', (0.03, 0.006, 0.03), P('Marca gialla', '#ffd21a', rough=0.4), H, (-0.02, -0.13, 0.11), bevel=0.004)
-    bristle = P('Setole', '#5a3a3a', rough=0.9)
-    for k in range(7):
-        tube(f'Setola{k}', 0.025, 0.002, 0.13, bristle, Ch, (-0.16 + k * 0.01, 0, -0.25 + k * 0.06), rot=(0, d(-60 + k * 6), 0), down=False)
-    pus = P('Pustole', '#a8ff5a', emit=lin('#88ff3a'), strength=3.0, rough=0.2)
-    for k, (x, y, z, r) in enumerate([(0.23, -0.17, 0.32, 0.035), (0.24, 0.1, 0.05, 0.03), (0.0, -0.27, 0.2, 0.03), (-0.2, -0.15, 0.3, 0.025), (0.12, -0.24, 0.0, 0.025)]):
-        ellipsoid(f'Pustola{k}', (r, r, r), pus, Sc, (x, y, z), segs=10)
+    """Il Verro Zero: un cinghiale zombi a quattro zampe, con le proporzioni della sua tavola
+    (fianco, dorso, petto e groppa, testa fronte/profilo/retro, zampe con gli zoccoli)."""
+    root = U.PIV['Radice']
+    root.scale = (0.8, 0.8, 0.8)
+    hide = P('Pelo verro', '#6a5a4a', rough=0.85)
+    body = pivot('Corpo', root, (0, 0, 0.95))
+    # tronco: anelli lungo X (groppa -> collo); il garrese e' piu' alto e massiccio della groppa
+    loft('Tronco', [(-1.18, 0.06, 0.06, 0.04), (-1.1, 0.3, 0.27, 0.02), (-0.9, 0.44, 0.38, 0.0), (-0.5, 0.5, 0.43, 0.0),
+                    (-0.1, 0.52, 0.45, -0.02), (0.3, 0.56, 0.45, -0.07), (0.62, 0.56, 0.42, -0.08), (0.88, 0.46, 0.34, -0.02),
+                    (1.02, 0.34, 0.27, 0.03), (1.08, 0.12, 0.1, 0.05)], hide, body, rot=(0, d(90), 0), n=24)
+    bristle = P('Setole', '#3a2e26', rough=0.9)
+    for k in range(9):
+        x = -0.7 + k * 0.19
+        tube(f'Setola{k}', 0.035, 0.003, 0.16 + 0.06 * math.sin(k * 0.5), bristle, body, (x, 0, 0.48 + 0.07 * (x > 0) * x),
+             rot=(0, d(-25), 0), down=False)
+    # zampe: anca -> ginocchio -> zoccolo (davanti A, dietro P; S sinistra +Y, D destra -Y)
+    hoof = P('Zoccoli', '#2a2220', rough=0.45)
+    for fr, x in (('A', 0.66), ('P', -0.72)):
+        for side, y in (('S', 0.25), ('D', -0.25)):
+            hip = pivot(f'Anca{fr}{side}', body, (x, y, -0.24))
+            tube(f'Coscia{fr}{side}', 0.17 if fr == 'P' else 0.16, 0.1, 0.38, hide, hip)
+            knee = pivot(f'Ginocchio{fr}{side}', hip, (0, 0, -0.36))
+            tube(f'Stinco{fr}{side}', 0.095, 0.07, 0.3, hide, knee)
+            foot = pivot(f'Zoccolo{fr}{side}', knee, (0, 0, -0.3))
+            ellipsoid(f'Unghia{fr}{side}', (0.085, 0.07, 0.05), hoof, foot, (0.02, 0, -0.02), segs=10)
+    # testa: testone, grugno col disco, zanne ricurve, orecchie
+    H = pivot('Testa', body, (1.02, 0, 0.2))
+    ellipsoid('Testone', (0.44, 0.34, 0.38), hide, H, (0.24, 0, -0.04), rot=(0, d(22), 0))
+    tube('Grugno', 0.18, 0.15, 0.36, hide, H, (0.46, 0, -0.2), rot=(0, d(102), 0), down=False)
+    tube('Disco grugno', 0.15, 0.15, 0.03, hide, H, (0.81, 0, -0.27), rot=(0, d(102), 0), down=False)
+    ivory = P('Zanne', '#efe6cc', rough=0.35)
+    for sy in (0.1, -0.1):
+        tube(f'Zanna{sy}', 0.04, 0.007, 0.28, ivory, H, (0.66, sy * 1.3, -0.32), rot=(d(-25 if sy > 0 else 25), d(-35), 0), down=False)
+        ellipsoid(f'Orecchio{sy}', (0.06, 0.13, 0.18), hide, H, (0.02, sy * 2.6, 0.3), rot=(d(35 if sy > 0 else -35), d(-25), 0))
+    # coda
+    tail = pivot('Coda', body, (-1.12, 0, 0.12))
+    tube('Codina', 0.035, 0.012, 0.42, hide, tail, rot=(0, d(-20), 0))
 
-    def arms(a, i, n, s):
-        U.R('Schiena', y=d(10))
-        if a == 'windup':
-            for side, k in (('S', 1), ('D', -1)):
-                U.R(f'Spalla{side}', x=d(25 * k), y=d(-140 - 10 * i)); U.R(f'Gomito{side}', y=d(-30))
-        else:
-            for side, k in (('S', 1), ('D', -1)):
-                U.R(f'Spalla{side}', x=d(18 * k), y=d(-30 + 10 * s * k)); U.R(f'Gomito{side}', y=d(-45))
-    return arms
+
+def quad_pose(anim, i, n):
+    """Cinghiale: passo diagonale, respiro, e carica (testa bassa, scalpita)."""
+    for e in U.PIV.values():
+        e.rotation_euler = (0, 0, 0)
+    ph = math.tau * i / max(1, n)
+    s, c = math.sin(ph), math.cos(ph)
+    B = U.PIV['Corpo']
+    B.location = (0, 0, 0.95)
+    legs = {'AS': 0.0, 'PD': 0.0, 'AD': math.pi, 'PS': math.pi}
+    if anim == 'walk':
+        B.location.z = 0.95 + 0.03 * abs(c)
+        B.rotation_euler = (d(2 * s), d(1.5 * c), 0)
+        for k, off in legs.items():
+            sw = math.sin(ph + off)
+            U.R(f'Anca{k}', y=d(-26 * sw))
+            lift = max(0.0, math.cos(ph + off))
+            U.R(f'Ginocchio{k}', y=d((28 if k[0] == 'A' else -28) * lift))
+            U.R(f'Zoccolo{k}', y=d(10 * sw))
+        U.R('Testa', y=d(4 * c)); U.R('Coda', x=d(18 * s))
+    elif anim == 'idle':
+        B.location.z = 0.95 - 0.012 * (1 - c)
+        U.R('Testa', y=d(6 + 4 * s), z=d(5 * c)); U.R('Coda', x=d(25 * s))
+    else:  # windup: si abbassa davanti, testa bassa e zanne avanti, zampa anteriore che scalpita
+        B.location.z = 0.9
+        B.rotation_euler = (0, d(7), 0)
+        U.R('Testa', y=d(22 + 6 * i))
+        U.R('AncaAS', y=d(-30 + 45 * i)); U.R('GinocchioAS', y=d(40 - 30 * i))
+        U.R('AncaAD', y=d(12)); U.R('AncaPS', y=d(-12)); U.R('AncaPD', y=d(-12))
+        U.R('Coda', y=d(-40))
+    bpy.context.view_layer.update()
 
 
 def b_sindaco():
@@ -423,6 +454,7 @@ def b_giostra():
     tube('Palo', 0.11, 0.11, 2.05, plain('Ottone', lin('#d8c890'), metal=0.9, rough=0.25), root, (0, 0, 0.2), down=False)
     tube('Fusto decorato', 0.28, 0.22, 0.5, P('Fusto', '#ff3a6a', rough=0.35), root, (0, 0, 0.2), down=False)
     tube('Tetto', 0.95, 0.03, 0.6, P('Tetto giostra', '#ff3a6a', rough=0.35), root, (0, 0, 2.15), down=False)
+    tube('Fregio', 0.97, 0.97, 0.24, P('Fregio giostra', '#ffe14a', rough=0.35), root, (0, 0, 1.93), down=False)
     for k in range(12):
         a = (k + 0.5) * math.tau / 12
         ellipsoid(f'Festone{k}', (0.13, 0.07, 0.08), yel if k % 2 else P('Azzurro', '#3ac0ff', rough=0.3), root, (0.9 * math.cos(a), 0.9 * math.sin(a), 2.12), rot=(0, 0, a + math.pi / 2))
@@ -440,18 +472,6 @@ def b_polpo():
     pale = P('Ventose', '#ffb0a0', rough=0.5)
     ellipsoid('Mantello', (0.82, 0.78, 0.95), skin, root, (0, 0.05, 1.45))
     ellipsoid('Busto', (0.72, 0.66, 0.42), skin, root, (0, 0, 0.5))
-    red = cloth('Canottiera', 'polyhaven_rough_linen', 0.3, (1.2, 0.04, 0.05))
-    loft('Canottiera', [(0.22, 0.74, 0.68, 0), (0.5, 0.78, 0.72, 0), (0.78, 0.72, 0.66, 0), (0.95, 0.6, 0.55, 0)], red, root)
-    cu = bpy.data.curves.new('Scritta', 'FONT')
-    cu.body = 'SALVATAGGIO'; cu.size = 0.17; cu.extrude = 0.006; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
-    txt = bpy.data.objects.new('Scritta', cu); U.COLL.objects.link(txt)
-    txt.parent = root; txt.location = (0, -0.73, 0.6); txt.rotation_euler = (d(83), 0, 0)
-    cu.materials.append(P('Bianco', '#ffffff', rough=0.5))
-    rbox('Occhiali', (1.0, 0.08, 0.2), P('Nero specchio', '#050505', rough=0.08, metal=0.3), root, (0, -0.68, 1.2), rot=(d(-12), 0, 0), bevel=0.05)
-    for sx in (0.25, -0.25):
-        rbox(f'Occhio{sx}', (0.22, 0.01, 0.045), eye_mat(), root, (sx, -0.735, 1.2), rot=(d(-12), 0, 0), bevel=0.01)
-    torus('Cordino', 0.62, 0.012, P('Cordino', '#ffd21a', rough=0.5), root, (0, 0, 0.93), sc=(1, 1.05, 1))
-    ellipsoid('Fischietto', (0.08, 0.05, 0.05), plain('Cromo', (0.8, 0.8, 0.82), metal=1.0, rough=0.15), root, (0.28, -0.66, 0.78), segs=12)
     for k in range(8):
         a = (k + 0.5) * math.tau / 8
         prev = pivot(f'Tentacolo{k}_0', root, (0.5 * math.cos(a), 0.5 * math.sin(a), 0.28))
@@ -483,11 +503,68 @@ def polpo_pose(anim, i, n):
 # ------------------------------------------------------------------ elenco e render
 BOSSES = {
     'pescatorone': ('f', b_pescatorone), 'poliziotto': ('h', b_poliziotto), 'umarell': ('h', b_umarell), 'guardiaforesta': ('h', b_guardiaforesta),
-    'cassiera': ('h', b_cassiera), 'casaro': ('h', b_casaro), 'liscio': ('h', b_liscio), 'verro': ('h', b_verro),
+    'cassiera': ('h', b_cassiera), 'casaro': ('h', b_casaro), 'liscio': ('h', b_liscio), 'verro': ('q', b_verro),
     'sindaco': ('h', b_sindaco), 'giostra': ('g', b_giostra), 'polpo': ('p', b_polpo),
 }
-VIEW = {'f': (6.0, 1.9), 'h': (4.2, 1.45), 'g': (5.0, 1.1), 'p': (6.0, 0.8)}  # ortho (m), altezza del punto mirato
-ANIMS = {'f': HUM, 'h': HUM, 'g': {'spin': 6}, 'p': {'idle': 8, 'windup': 2}}
+VIEW = {'f': (6.0, 1.9), 'h': (4.2, 1.45), 'q': (5.0, 1.0), 'g': (5.0, 1.1), 'p': (6.0, 0.8)}  # ortho (m), altezza del punto mirato
+ANIMS = {'f': HUM, 'h': HUM, 'q': HUM, 'g': {'spin': 6}, 'p': {'idle': 8, 'windup': 2}}
+
+
+# tavole (art/texture_zombi/pronte/boss_<chiave>.png): opzioni di atlas.apply per i boss umanoidi
+BOSS_ATLAS = {
+    'umarell': dict(drop_extra=('Bottone', 'Giaccone')),   # la tavola ha la giacca corta, non il cappotto
+    'cassiera': dict(drop_extra=('Cartellino', 'Scritta', 'Rossetto', 'Lente', 'Ponte', 'Grembiule'), keep=('Matita',)),
+    'casaro': dict(drop_extra=('Baffoni',), extra=('Grembiule',)),
+    'sindaco': dict(drop_extra=('Camicia', 'Cravatta', 'Fascia', 'Nappa', 'Lente', 'Ponte')),
+    'pescatorone': dict(drop_extra=('Tasca',), keep=('Esca',), extra=('Salopette', 'Gilet')),
+    'poliziotto': dict(drop_extra=('Mantello', 'Stella')),
+}
+
+
+def texture_boss(key, kind):
+    import atlas
+    sk = 'boss_' + key
+    if not os.path.exists(os.path.join(atlas.SRC, 'pronte', sk + '.png')):
+        return
+    for e in U.PIV.values():
+        e.rotation_euler = (0, 0, 0)
+    if 'Bacino' in U.PIV:
+        U.PIV['Bacino'].location = (0, 0, 0.95)
+    bpy.context.view_layer.update()
+    if kind in ('h', 'f'):
+        atlas.apply(sk, U.COLL, **BOSS_ATLAS.get(key, {}))
+    elif kind == 'q':
+        atlas.apply_rules(sk, U.COLL, [
+            dict(objs=('Tronco',), mode='box6', stretch=True, faces={
+                '-y': (3, 0.05, 0.1, 0.8, 0.7), '+y': (3, 0.8, 0.1, 0.05, 0.7),
+                '+z': (4, 0.1, 0.2, 0.9, 0.95), '-z': (3, 0.25, 0.6, 0.7, 0.72),
+                '+x': (5, 0.04, 0.02, 0.96, 0.6), '-x': (6, 0.04, 0.02, 0.96, 0.6)}),
+            dict(objs=('Testone', 'Grugno', 'Disco grugno', 'Orecchio'), mode='head', f=0, p=1, b=2, left=True),
+            dict(objs=('CosciaA',), mode='limb', box=[(7, 0, 0, 1, 0.5)], dir='D'),
+            dict(objs=('CosciaP',), mode='limb', box=[(8, 0, 0, 1, 0.5)], dir='D'),
+            dict(objs=('StincoA',), mode='limb', box=[(7, 0, 0.5, 1, 0.86)], dir='D'),
+            dict(objs=('StincoP',), mode='limb', box=[(8, 0, 0.5, 1, 0.86)], dir='D'),
+            dict(objs=('Codina',), mode='limb', box=15, dir='D'),
+        ])
+    elif kind == 'g':
+        Z = atlas.Z
+        atlas.apply_rules(sk, U.COLL, [
+            dict(objs=('Tetto',), mode='wrap', box=(0, 0.04, 0.02, 0.96, 0.7), axis=Z),
+            dict(objs=('Fregio',), mode='wrap', box=1, axis=Z),
+            dict(objs=('Fusto decorato',), mode='wrap', box=2, axis=Z),
+            dict(objs=('Pedana',), mode='wrap', box=5, axis=Z),
+        ])
+    elif kind == 'p':
+        from mathutils import Matrix
+        fr = bpy.data.objects.get('Fronte polpo') or bpy.data.objects.new('Fronte polpo', None)
+        fr.matrix_world = Matrix.Rotation(-math.pi / 2, 4, 'Z')   # il polpo guarda verso -Y: +X locale = -Y
+        atlas.apply_rules(sk, U.COLL, [
+            dict(objs=('Mantello',), mode='head', f=0, p=1, b=2, left=False, frame='Fronte polpo'),
+            dict(objs=('Busto',), mode='wrap', box=(3, 0.25, 0.0, 0.75, 0.3), axis=atlas.Z),
+            # ogni tentacolo ha 6 segmenti: ognuno prende il suo pezzo di un tentacolo disegnato (radice in alto)
+            dict(objs=('Segmento',), mode='limb', box=[(3, 0.37, 0.05 + 0.117 * j, 0.48, 0.167 + 0.117 * j) for j in range(6)], dir='U'),
+        ])
+        bpy.data.objects.remove(fr)
 
 
 def aim(co, ortho, z):
@@ -515,6 +592,8 @@ def run(keys, preview=False, glb=False):
         def do_pose(anim, i, n):
             if kind in ('h', 'f'):
                 human_pose(arms, anim, i, n)
+            elif kind == 'q':
+                quad_pose(anim, i, n)
             elif kind == 'g':
                 giostra_pose(anim, i, n)
             else:
@@ -523,6 +602,7 @@ def run(keys, preview=False, glb=False):
         sk = 'boss_' + key
         if glb:
             import glb_export as GX
+            texture_boss(key, kind)
             GX.bake_anims(list(U.PIV.values()), anims, lambda a, i, n: do_pose(a, i, n))
             do_pose(next(iter(anims)), 0, 8)
             out[key] = GX.export(sk, U.COLL, anims, {'kind': 'boss', 'bk': kind})

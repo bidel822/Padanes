@@ -1,2 +1,5 @@
 pwd.txt
 *.netrc
+
+# cache dell'editor Godot: si rigenera con --import
+.godot/

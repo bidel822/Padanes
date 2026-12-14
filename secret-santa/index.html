@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Santa di Natale</title>
-<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Si parte toccando un grande pacco per iniziare l'estrazione, poi ogni pacco compare con il pulsante Apri il prossimo pacco, solo dopo che il precedente è stato aperto toccandolo, che si aprono con esplosioni di coriandoli, neve e scintille. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Con musica natalizia di sottofondo ed effetti sonori di campanelle. Simile a un estrattore di nomi o a un generatore di scambio regali.">
+<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Si parte toccando un grande pacco per iniziare l'estrazione, poi ogni pacco compare con il pulsante Apri il prossimo pacco, solo dopo che il precedente è stato aperto toccandolo, che si aprono con esplosioni di coriandoli, neve e scintille. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Con musica natalizia di sottofondo, diversa nella sezione dei bambini, ed effetti sonori di campanelle. Simile a un estrattore di nomi o a un generatore di scambio regali.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -103,8 +103,8 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hint{margin-top:8px;font-size:13px;font-weight:800;color:#3a2400;background:var(--gold);border-radius:999px;padding:3px 12px;animation:hint 1.4s ease-in-out infinite}
 @keyframes hint{50%{transform:scale(1.08)}}
 .pair.open .label,.pair.shake .hint{opacity:0;transition:opacity .2s}
-.who{opacity:0;transform:scale(.6);transition:.5s cubic-bezier(.2,1.5,.4,1)}
-.pair.open .who{opacity:1;transform:none}
+.who{opacity:0;transform:scale(.3) translateY(20px);transition:.6s cubic-bezier(.2,1.6,.4,1)}
+.pair.named .who{opacity:1;transform:none}
 .who .from{font-weight:800;font-size:20px}
 .who .arrow{color:var(--gold);font-size:14px;font-weight:700;margin:2px 0}
 .who .to{font-family:"Mountains of Christmas",serif;font-size:32px;color:var(--gold);line-height:1.1;overflow-wrap:anywhere;background:linear-gradient(100deg,#f4c542 30%,#fff6c9 50%,#f4c542 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shine 3s linear infinite}
@@ -385,17 +385,20 @@ function dealNext(k){
 }
 function pairHTML(p,i,isOpen,stagger){
   const [c1,c2]=GIFTS[i%GIFTS.length];
-  return `<button class="pair${isOpen?' open was':''}" data-i="${i}" style="animation-delay:${stagger?Math.min(i,20)*.08:0}s" aria-label="${isOpen?esc(p.from)+' fa il regalo a '+esc(p.to):'Apri il pacco di '+esc(p.from)}">${giftSVG(c1,c2)}<span class="face"><span class="label"><span class="lfrom">Il pacco di</span><b>${esc(p.from)}</b><span class="hint">Tocca per aprire</span></span><span class="who"><span class="from">${esc(p.from)}</span><span class="arrow">fa il regalo a</span><span class="to">${esc(p.to)}</span></span></span></button>`;
+  return `<button class="pair${isOpen?' open was named':''}" data-i="${i}" style="animation-delay:${stagger?Math.min(i,20)*.08:0}s" aria-label="${isOpen?esc(p.from)+' fa il regalo a '+esc(p.to):'Apri il pacco di '+esc(p.from)}">${giftSVG(c1,c2)}<span class="face"><span class="label"><span class="lfrom">Il pacco di</span><b>${esc(p.from)}</b><span class="hint">Tocca per aprire</span></span><span class="who"><span class="from">${esc(p.from)}</span><span class="arrow">fa il regalo a</span><span class="to">${esc(p.to)}</span></span></span></button>`;
 }
 function openGift(k,b,power){
   const i=+b.dataset.i,p=S[k].pairs?.[i];if(!p)return;
   opened[k].add(i);
   const done=()=>{
     b.classList.remove('shake');b.classList.add('open');sfxOpen(power);
-    b.setAttribute('aria-label',p.from+' fa il regalo a '+p.to);
+    b.setAttribute('aria-label','Pacco di '+p.from+' aperto');
     const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+70,power);sparks(b);
     const c=document.getElementById('cnt');if(c)c.textContent=opened[k].size;
     timers.push(setTimeout(()=>showReveal(p,()=>{
+      const card=document.querySelector('#stage .pair[data-i="'+i+'"]');
+      if(card){card.classList.add('named');card.setAttribute('aria-label',p.from+' fa il regalo a '+p.to);sparks(card);
+        timers.push(setTimeout(()=>{const r=card.getBoundingClientRect();puff(r.left+r.width/2,r.top+r.height-70);sfxName()},250))}
       if(opened[k].size===S[k].pairs.length)timers.push(setTimeout(finale,400));
       updNext(k);const nb=document.getElementById('next');if(nb&&!nb.hidden)timers.push(setTimeout(()=>nb.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'}),400));
     }),reduce?300:1000));
@@ -692,6 +695,10 @@ function sfxBoom(){
   tone('sine',160,40,t,.35,.35,sfxG);
   for(let i=0;i<10;i++){const tt=t+.15+Math.random()*.6;const s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;bp.type='bandpass';bp.frequency.value=2500+Math.random()*3000;bp.Q.value=2;env(g,tt,.12,.04);s.connect(bp);bp.connect(g);g.connect(sfxG);s.start(tt);s.stop(tt+.06)}
 }
+function sfxName(){
+  if(!canSfx())return;const t=ac.currentTime;
+  ['G5','C6','E6','G6'].forEach((n,j)=>bell(hz(n),t+j*.06,1.2,.18,sfxG));jingle(t,.25,sfxG);
+}
 function sfxDeal(i){
   if(!canSfx())return;const t=ac.currentTime,sc=['C6','D6','E6','G6','A6','C7','A6','G6','E6','D6'];
   tone('sine',900,300,t,.18,.18,sfxG);bell(hz(sc[i%sc.length]),t+.05,1.2,.3,sfxG);jingle(t+.05,.25,sfxG);
@@ -703,39 +710,53 @@ function sfxFinale(){
   for(let i=0;i<16;i++)jingle(t+i*.1,.3,sfxG);
 }
 /* Two traditional public-domain carols: [note, beats] */
-const SONGS=[
- {bpm:168,bpb:4,pickup:0,mel:'E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,F5 1,F5 1,F5 1.5,F5 .5,F5 1,E5 1,E5 1,E5 .5,E5 .5,E5 1,D5 1,D5 1,E5 1,D5 2,G5 2,E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,F5 1,F5 1,F5 1,F5 1,F5 1,E5 1,E5 1,E5 .5,E5 .5,G5 1,G5 1,F5 1,D5 1,C5 4,R 4',bass:'C3 C3 C3 C3 F3 C3 D3 G2 C3 C3 C3 C3 F3 C3 G2 C3 C3'},
- {bpm:132,bpb:3,pickup:1,mel:'D5 1,G5 1,G5 .5,A5 .5,G5 .5,F#5 .5,E5 1,E5 1,E5 1,A5 1,A5 .5,B5 .5,A5 .5,G5 .5,F#5 1,D5 1,D5 1,B5 1,B5 .5,C6 .5,B5 .5,A5 .5,G5 1,E5 1,D5 .5,D5 .5,E5 1,A5 1,F#5 1,G5 2,R 4',bass:'G2 C3 A2 D3 B2 E3 D3 G2 G2'}
-].map(S=>{
+/* Traditional public-domain carols: [note beats]. Children get their own bouncy playlist. */
+const B4=[[0,1],[1,1.5],[2,2],[3,1.5]];
+const SONG_DEFS={
+ jingle:{bpm:196,bpb:4,pickup:0,inst:'xylo',jing:.5,pat:B4,mel:'E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,F5 1,F5 1,F5 1.5,F5 .5,F5 1,E5 1,E5 1,E5 .5,E5 .5,E5 1,D5 1,D5 1,E5 1,D5 2,G5 2,E5 1,E5 1,E5 2,E5 1,E5 1,E5 2,E5 1,G5 1,C5 1.5,D5 .5,E5 4,F5 1,F5 1,F5 1,F5 1,F5 1,E5 1,E5 1,E5 .5,E5 .5,G5 1,G5 1,F5 1,D5 1,C5 4,R 4',bass:'C3 C3 C3 C3 F3 C3 D3 G2 C3 C3 C3 C3 F3 C3 G2 C3 C3'},
+ deck:{bpm:184,bpb:4,pickup:0,inst:'xylo',jing:1,pat:B4,mel:'G5 1.5,F5 .5,E5 1,D5 1,C5 1,D5 1,E5 1,C5 1,D5 .5,E5 .5,F5 .5,D5 .5,E5 1.5,D5 .5,C5 1,B4 1,C5 2,R 2,G5 1.5,F5 .5,E5 1,D5 1,C5 1,D5 1,E5 1,C5 1,D5 .5,E5 .5,F5 .5,D5 .5,E5 1.5,D5 .5,C5 1,B4 1,C5 2,R 2,D5 1.5,E5 .5,F5 1,D5 1,E5 1.5,F5 .5,G5 1,D5 1,E5 .5,F#5 .5,G5 1,A5 .5,B5 .5,C6 1,B5 1,A5 1,G5 2,R 2,G5 1.5,F5 .5,E5 1,D5 1,C5 1,D5 1,E5 1,C5 1,A5 .5,A5 .5,A5 .5,A5 .5,G5 1.5,F5 .5,E5 1,D5 1,C5 2,R 6',bass:'C3 C3 G2 C3 C3 C3 C3 G2 C3 C3 G2 G2 D3 G2 G2 C3 C3 F3 C3 C3 C3'},
+ wish:{bpm:132,bpb:3,pickup:1,inst:'bell',jing:1,pat:[[0,1],[1,1.5],[2,2]],mel:'D5 1,G5 1,G5 .5,A5 .5,G5 .5,F#5 .5,E5 1,E5 1,E5 1,A5 1,A5 .5,B5 .5,A5 .5,G5 .5,F#5 1,D5 1,D5 1,B5 1,B5 .5,C6 .5,B5 .5,A5 .5,G5 1,E5 1,D5 .5,D5 .5,E5 1,A5 1,F#5 1,G5 2,R 4',bass:'G2 C3 A2 D3 B2 E3 D3 G2 G2'},
+ silent:{bpm:200,bpb:6,pickup:0,inst:'bell',jing:0,pat:[[0,1],[2,1.5],[3,2],[5,1.5]],mel:'G4 3,A4 1,G4 2,E4 6,G4 3,A4 1,G4 2,E4 6,D5 4,D5 2,B4 6,C5 4,C5 2,G4 6,A4 4,A4 2,C5 3,B4 1,A4 2,G4 3,A4 1,G4 2,E4 6,A4 4,A4 2,C5 3,B4 1,A4 2,G4 3,A4 1,G4 2,E4 6,D5 4,D5 2,F5 3,D5 1,B4 2,C5 6,E5 6,C5 3,G4 1,E4 2,G4 3,F4 1,D4 2,C4 12,R 6',bass:'C3 C3 C3 C3 G2 G2 C3 C3 F2 F2 C3 C3 F2 F2 C3 C3 G2 G2 C3 C3 C3 G2 C3 C3 C3'}
+};
+const SONGS={};
+for(const [name,S] of Object.entries(SONG_DEFS)){
   const ev=[];let b=0;
   for(const it of S.mel.split(',')){const [n,d]=it.split(' ');if(n!=='R')ev.push({b,f:hz(n),k:'m'});b+=+d}
   const bass=S.bass.split(' ');
-  for(let bar=0,bb=S.pickup;bb<b-S.bpb&&bass[bar];bar++,bb+=S.bpb){
-    const f=hz(bass[bar]);ev.push({b:bb,f,k:'b'});
-    for(let x=1;x<S.bpb;x++)ev.push({b:bb+x,f:x%2?f*1.5:f*2,k:'b'});
+  for(let bar=0,bb=S.pickup;bb<b-.01&&bass[bar];bar++,bb+=S.bpb){
+    const f=hz(bass[bar]);for(const [o,m] of S.pat)ev.push({b:bb+o,f:f*m,k:'b'});
   }
-  for(let x=S.pickup;x<b-4;x+=1)ev.push({b:x,k:'j'});
-  ev.sort((p,q)=>p.b-q.b);return {ev,len:b,spb:60/S.bpm};
-});
+  if(S.jing)for(let x=S.pickup;x<b-4;x+=S.jing)ev.push({b:x,k:'j'});
+  ev.sort((p,q)=>p.b-q.b);SONGS[name]={ev,len:b,spb:60/S.bpm,inst:S.inst};
+}
+const PLAYLISTS={kids:['deck','jingle'],main:['wish','silent']};
+const playlistFor=()=>route()==='bambini'?'kids':'main';
+let curPl=null;
+function xylo(f,t,vol,out){
+  tone('sine',f,f,t,.45,vol,out);tone('sine',f*4,f*4,t,.08,vol*.25,out);tone('triangle',f*2,f*2,t,.18,vol*.2,out);
+}
 function startMusic(){
   if(seqId||!pref.music||!audio())return;
+  curPl=playlistFor();const list=PLAYLISTS[curPl];
   musicG.gain.cancelScheduledValues(ac.currentTime);musicG.gain.setValueAtTime(.2,ac.currentTime);
   seqSt={s:0,i:0,t0:ac.currentTime+.15};
   seqId=setInterval(()=>{
     const ahead=ac.currentTime+.3;
     for(;;){
-      const S=SONGS[seqSt.s],e=S.ev[seqSt.i];
-      if(!e){seqSt.t0+=S.len*S.spb;seqSt.s=(seqSt.s+1)%SONGS.length;seqSt.i=0;continue}
+      const S=SONGS[list[seqSt.s]],e=S.ev[seqSt.i];
+      if(!e){seqSt.t0+=S.len*S.spb;seqSt.s=(seqSt.s+1)%list.length;seqSt.i=0;continue}
       const t=seqSt.t0+e.b*S.spb;if(t>ahead)break;
       if(t>ac.currentTime-.05){
-        if(e.k==='m')bell(e.f,t,1.4,.55,musicG);
-        else if(e.k==='b')tone('triangle',e.f,e.f*.999,t,.5,.3,musicG);
-        else jingle(t,.22,musicG);
+        if(e.k==='m')S.inst==='xylo'?xylo(e.f,t,.5,musicG):bell(e.f,t,1.4,.55,musicG);
+        else if(e.k==='b')S.inst==='xylo'?tone('triangle',e.f,e.f,t,.22,.32,musicG):tone('triangle',e.f,e.f*.999,t,.6,.26,musicG);
+        else jingle(t,.2,musicG);
       }
       seqSt.i++;
     }
   },60);
 }
+/* switch playlist when moving into or out of the children's section */
+addEventListener('hashchange',()=>{if(seqId&&playlistFor()!==curPl){stopMusic();setTimeout(startMusic,350)}});
 function stopMusic(){
   clearInterval(seqId);seqId=null;
   if(ac){musicG.gain.cancelScheduledValues(ac.currentTime);musicG.gain.setTargetAtTime(0,ac.currentTime,.08)}

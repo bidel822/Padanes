@@ -30,6 +30,7 @@ var joints := {}               # nome del perno -> Node3D (Spalla, Gomito, Mano,
 var over := {}                 # pose sovrapposte all'animazione per questo fotogramma: nome -> [Quaternion, peso, additiva]
 var held := {}                 # "D"/"S" -> arma impugnata
 var resume := {}               # ciclo -> punto in cui era quando è stato interrotto
+var rest := {}                 # nome del perno -> trasformazione di riposo (per ripulirlo se degenera)
 
 static func flash_mat() -> StandardMaterial3D:
 	if FLASH == null:
@@ -56,7 +57,8 @@ func setup(k: String) -> bool:
 		for n in ap.get_animation_list():
 			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR if String(n) in CYCLIC else Animation.LOOP_NONE
 	for j in model.find_children("*", "Node3D", true, false):
-		if not (j is MeshInstance3D) and not joints.has(String(j.name)): joints[String(j.name)] = j
+		if not (j is MeshInstance3D) and not joints.has(String(j.name)):
+			joints[String(j.name)] = j; rest[String(j.name)] = j.transform
 	meshes = model.find_children("*", "MeshInstance3D", true, false)
 	for m in meshes:
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -185,6 +187,17 @@ func _aim_bone(n: Node3D, from: Vector3, to: Vector3) -> void:
 	var g := n.global_transform
 	g.basis = Basis(q) * g.basis
 	n.global_transform = g
+	_clean(n)
+
+# il corpo si schiaccia in modo non uniforme: scrivere una posa globale lascerebbe nel perno un po' di
+# taglio che, fotogramma dopo fotogramma, cresce fino a stirare braccio e arma all'infinito.
+# Il perno torna una rotazione pura con la sua scala di riposo (o la posa di riposo se è già rotto).
+func _clean(n: Node3D) -> void:
+	var r: Transform3D = rest.get(String(n.name), Transform3D.IDENTITY)
+	var b := n.basis
+	if not b.is_finite() or not n.position.is_finite() or absf(b.determinant()) < 1e-8:
+		n.transform = r; return
+	n.basis = Basis(b.orthonormalized().get_rotation_quaternion()) * Basis.from_scale(r.basis.get_scale())
 
 func _apply_pose() -> void:
 	for n in over:

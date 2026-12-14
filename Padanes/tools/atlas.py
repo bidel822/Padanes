@@ -22,8 +22,8 @@ PX = 1024
 PROF_LEFT = {'ballerini', 'bimbo', 'clown', 'boss_pescatorone', 'boss_sindaco', 'boss_verro', 'boss_liscio_cantante', 'boss_liscio_contrabbassista', 'pescatore', 'scaffalista', 'tuffatore'}
 # parti che restano col loro materiale (occhi accesi, oggetti in mano...) anche se appese al corpo
 # pantaloni corti e gonne: frazione della gamba (dal fianco alla caviglia) coperta dall'immagine; sotto, pelle nuda
-PANTS_LEN = {'postino': 0.6, 'bimbo': 0.58, 'nuotatore': 0.34, 'ballerini': 0.5, 'rezdora': 0.68, 'signora': 0.68,
-             'boss_cassiera': 0.62, 'ciabattone': 0.82, 'ciclista': 0.5}
+PANTS_LEN = {'bimbo': 0.58, 'nuotatore': 0.34, 'ballerini': 0.5, 'rezdora': 0.68, 'signora': 0.68,
+             'boss_cassiera': 0.62, 'ciclista': 0.5}
 SKIP = ('Occhio', 'Orbita', 'Bocca', 'Macchia')
 # sul corpo prendono la tavola solo le parti con questi materiali (gli oggetti hanno i loro)
 BODY = ('Pelle', 'Maglia', 'Calzoni', 'Stivali', 'Ciabatte', 'Tessuto bianco', 'Rifrangente', 'Cravatta', 'Cinturone')
@@ -325,6 +325,8 @@ def _box(sheet, spec):
     B = _boxes(sheet)
     if isinstance(spec, int):
         return B[spec]
+    if len(spec) == 4:                       # riquadro in pixel
+        return list(spec)
     i, fx0, fy0, fx1, fy1 = spec
     x0, y0, x1, y1 = B[i]
     w, h = x1 - x0, y1 - y0

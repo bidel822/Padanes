@@ -600,10 +600,37 @@ func _prop3d(id: int, key: String) -> Node3D:
 				if String(m.name).begins_with(pre): tops.append(m); break
 		n.set_meta("tops", tops)
 		n.set_meta("meshes", all)
+		if key == "p_fountain": _fontana(all)
 		room_root.add_child(n)
 		props3d[id] = n
 	seen_p[id] = true
 	return n
+
+# fontana: i materiali d'acqua del modello diventano shader animati (increspature, veli che scorrono, schiuma)
+const _SH_ACQUA := preload("res://shaders/acqua.gdshader")
+const _SH_CASCATA := preload("res://shaders/cascata.gdshader")
+const _SH_SCHIUMA := preload("res://shaders/schiuma.gdshader")
+const _RING := {"Acqua vasca": 1.3, "Acqua coppa": 0.66, "Acqua coppina": 0.46}
+func _fontana(meshes: Array) -> void:
+	for mi in meshes:
+		var m := mi as MeshInstance3D
+		if m.mesh == null: continue
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i)
+			if src == null: continue
+			var nm := src.resource_name
+			var sm := ShaderMaterial.new()
+			if nm.begins_with("Acqua"):
+				sm.shader = _SH_ACQUA
+				sm.set_shader_parameter("ring_r", _RING.get(nm, 1.0))
+			elif nm.begins_with("Cascata") or nm.begins_with("Getto"):
+				sm.shader = _SH_CASCATA
+				if nm.begins_with("Getto"): sm.set_shader_parameter("speed", 3.0); sm.set_shader_parameter("density", 0.4)
+			elif nm.begins_with("Schiuma"):
+				sm.shader = _SH_SCHIUMA
+			else: continue
+			m.set_surface_override_material(i, sm)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # velocità di un'animazione legata a un contatore di passi (walk): fotogrammi sprite al secondo / 6
 func _step_speed(a: Actor3D, walk: float, frames_per_cycle: float, dt: float) -> float:
@@ -874,7 +901,10 @@ func _blade_trail(pid: int, p, w: Node3D, mk: String, t: float) -> void:
 	var arr: Array = blade_pts.get(pid, [])
 	var L: float = Models.info(mk).bbox[3]
 	var gt := w.global_transform
+	if not gt.is_finite(): return
 	var tip: Vector3 = gt * Vector3(L, 0, 0)
+	# un salto (teletrasporto, scatto della super) non va unito alla scia di prima
+	if not arr.is_empty() and (arr[arr.size() - 1][1] as Vector3).distance_to(tip) > 2.5: arr.clear()
 	var strong: bool = p.sup != null or p.swing.charged or p.swing.fin
 	arr.append([gt * Vector3(L * 0.22, 0, 0), tip, t, U.col(p.melee.color), U.col(p.melee.glow), strong])
 	blade_pts[pid] = arr
@@ -1574,7 +1604,11 @@ func _draw_over_add() -> void:
 		elif o.type == "torch":
 			if randf() < 0.5: FX.add({x = o.x + randf_range(-5, 5), y = o.y, z = 62, vx = randf_range(-10, 10), vy = randf_range(-90, -50), life = randf_range(0.3, 0.6), size = randf_range(3, 6), color = U.pick(["#ffb02a", "#ff6a1a", "#ffe08a"]), drag = 1.0})
 		elif o.type == "fountain":
-			if randf() < 0.4: FX.add({x = o.x + randf_range(-8, 8), y = o.y, z = 80, vx = randf_range(-40, 40), vy = randf_range(-80, -30), grav = 300.0, life = 0.6, size = 2.5, color = "rgba(160,220,255,0.8)", add = false, drag = 0.5})
+			# spruzzi in cima allo zampillo e dove il velo tocca la vasca
+			if randf() < 0.35: FX.add({x = o.x + randf_range(-3, 3), y = o.y, z = 80, vx = randf_range(-30, 30), vy = randf_range(-60, -20), grav = 300.0, life = 0.5, size = 2.0, color = "rgba(190,235,255,0.8)", add = false, drag = 0.5})
+			if randf() < 0.5:
+				var aa := randf() * TAU
+				FX.add({x = o.x + cos(aa) * 44, y = o.y + sin(aa) * 44, z = 20, vx = cos(aa) * randf_range(5, 20), vy = randf_range(-50, -20), grav = 260.0, life = 0.35, size = 2.0, color = "rgba(220,245,255,0.75)", add = false, drag = 0.5})
 		if o.has("fuse"):
 			var k: float = 1 - o.fuse / o.fuseMax
 			var blink := sin(t * (8 + k * 30)) > 0

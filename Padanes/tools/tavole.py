@@ -20,6 +20,10 @@ SRC = os.path.normpath(os.path.join(HERE, '..', 'art', 'texture_zombi'))
 OUT = os.path.join(SRC, 'pronte')
 OVL = os.path.join(SRC, 'overlay')
 REG = os.path.join(SRC, 'regioni.json')
+IN = SRC
+if '--personaggi' in sys.argv:      # tavole disegnate dei vivi: art/texture_personaggi/originali/<chiave>.jpg
+    SRC = os.path.normpath(os.path.join(HERE, '..', 'art', 'texture_personaggi'))
+    IN, OUT, OVL, REG = os.path.join(SRC, 'originali'), os.path.join(SRC, 'pronte'), os.path.join(SRC, 'overlay'), os.path.join(SRC, 'regioni.json')
 
 
 def background(a):
@@ -131,7 +135,7 @@ def pad(a, fg):
 
 
 def process(key, overlay=False):
-    img = Image.open(os.path.join(SRC, key + '.jpg')).convert('RGB')
+    img = Image.open(os.path.join(IN, key + '.jpg')).convert('RGB')
     if img.size != (1024, 1024):
         img = img.resize((1024, 1024), Image.LANCZOS)
     a = fix_text(key, np.asarray(img))

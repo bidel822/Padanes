@@ -60,31 +60,29 @@ def hand_meshes(side):
 
 
 # ------------------------------------------------------------------ boss umanoidi
+POLIZIOTTO = dict(sleeve='short', feet='combat', waist=0.36, hem=0.95, no_back=True, k_head=0.00155,
+                  drop=('Cupola berretto', 'Fascia berretto', 'Visiera', 'Fregio', 'Occhiali', 'Riflesso', 'Mantello', 'Stella', 'Cinturone'),
+                  skin_box=[[505, 618, 640, 790], [505, 618, 640, 790]],
+                  rules=[dict(objs=(f'Stivale{s}', f'StivaleGambale{s}'), mode='side', L=[765, 675, 930, 830], R=[765, 675, 930, 830],
+                              lh=False, rh=False) for s in 'SD'] +
+                  [dict(objs=('Cinturone',), mode='wrap', box=[352, 527, 995, 583], axis=Vector((0, 0, 1)))])
+
+
 def b_poliziotto():
     M = human(dict(skin='#7f9a70', shirt='#2a3a6a', pants='#1a2440'), 1.55)
-    H, Ch = U.PIV['Testa'], U.PIV['Petto']
-    cape = pivot('Mantello', Ch, (-0.13, 0, 0.04))
-    loft('Mantello', [(-1.0, 0.035, 0.34, -0.1), (-0.55, 0.035, 0.29, -0.05), (-0.15, 0.04, 0.22, 0), (0.0, 0.05, 0.17, 0.02)],
-         cloth('Mantello rosso', 'polyhaven_rough_linen', 0.3, (1.1, 0.04, 0.06)), cape)
-    ellipsoid('Stella', (0.012, 0.035, 0.035), gold(), Ch, (0.165, 0.07, -0.1), segs=10)
-    torus('Cinturone', 0.158, 0.024, P('Cuoio nero', '#111111', rough=0.4), U.PIV['Bacino'], (0, 0, 0.04), sc=(0.98, 1.08, 1))
-    navy = cloth('Panno blu', 'polyhaven_rough_linen', 0.3, (0.06, 0.08, 0.2))
-    ellipsoid('Cupola berretto', (0.125, 0.118, 0.05), navy, H, (0.0, 0, 0.1))
-    tube('Fascia berretto', 0.103, 0.103, 0.05, P('Nero lucido', '#0d0d0d', rough=0.25), H, (0, 0, 0.06), down=False)
-    rbox('Visiera', (0.09, 0.15, 0.012), P('Nero lucido', '#0d0d0d', rough=0.25), H, (0.1, 0, 0.065), rot=(0, d(-10), 0), bevel=0.005)
-    ellipsoid('Fregio', (0.008, 0.02, 0.02), gold(), H, (0.104, 0, 0.09), segs=10)
-    rbox('Occhiali da sole', (0.025, 0.175, 0.035), P('Nero specchio', '#050505', rough=0.08, metal=0.3), H, (0.098, 0, 0.026), bevel=0.008)
-    rbox('Riflesso', (0.004, 0.03, 0.006), P('Riflesso rosso', '#ff2a2a', emit=lin('#ff2a2a'), strength=6.0), H, (0.112, -0.045, 0.034), bevel=0.001)
+    U.su_misura(M, 'boss_poliziotto', POLIZIOTTO)
+    # cinturone con fondine e radio (la fascia della tavola ci gira attorno)
+    U.loft2('Cinturone', [(-0.035, 0.15, 0.198, 0.0, 0.0), (0.035, 0.15, 0.198, 0.0, 0.0)], P('Cuoio nero', '#2a2018', rough=0.5), U.PIV['Bacino'], n=28)
     g = grip('Presa manganello', 'ManoD', lambda a, i, n: -105 if a == 'windup' else -55)
     tube('Manganello', 0.022, 0.02, 0.55, P('Manganello', '#1a1a1a', rough=0.35), g, (-0.05, 0, 0), rot=(0, d(90), 0), down=False)
     tube('Impugnatura', 0.024, 0.024, 0.12, P('Gomma', '#333333', rough=0.8), g, (0.12, 0, 0), rot=(0, d(90), 0), down=False)
+    torus('Pomolo', 0.022, 0.008, P('Gomma', '#333333', rough=0.8), g, (0.2, 0, 0), rot=(0, d(90), 0))
 
     def arms(a, i, n, s):
         if a == 'windup':
             U.R('SpallaD', x=d(-10), y=d(-160 - 10 * i)); U.R('GomitoD', y=d(-30))
         else:
             U.R('SpallaD', x=d(-10), y=d(-40 + 6 * s)); U.R('GomitoD', y=d(-55))
-        U.R('Mantello', y=d(10 + (18 if a == 'walk' else 4) * abs(s)))
     return arms
 
 
@@ -531,7 +529,9 @@ def texture_boss(key, kind):
     if 'Bacino' in U.PIV:
         U.PIV['Bacino'].location = (0, 0, 0.95)
     bpy.context.view_layer.update()
-    if kind in ('h', 'f'):
+    if key == 'poliziotto':
+        U.su_misura_texture(sk, POLIZIOTTO)
+    elif kind in ('h', 'f'):
         atlas.apply(sk, U.COLL, **BOSS_ATLAS.get(key, {}))
     elif kind == 'q':
         atlas.apply_rules(sk, U.COLL, [

@@ -39,6 +39,43 @@ VIVI = {
 }
 KEEP_CASCO = ('Ghiera0.048', 'Ghiera-0.048', 'Filtro maschera', 'Bocchettone')
 
+# tavole disegnate (art/texture_personaggi/originali): modello su misura dalle sagome, come gli zombi del primo livello
+_SHOE = lambda b: [dict(objs=(f'Scarpa{s}',), mode='side', L=b, R=b, lh=False, rh=False) for s in 'SD']  # noqa: E731
+_BOOT = lambda b: [dict(objs=(f'Stivale{s}', f'StivaleGambale{s}'), mode='side', L=b, R=b, lh=False, rh=False) for s in 'SD']  # noqa: E731
+SOPR = {
+    '1': dict(sheet='sopravvissuto1_tuta_blu', sleeve='short', glove=True, feet='combat', left=True, waist=0.34, leg_hem=0.2,
+              skin_box=[[532, 668, 584, 712], [617, 668, 672, 712]], rules=_BOOT([511, 871, 628, 976])),
+    '2': dict(sheet='sopravvissuto2_tuta_oliva', sleeve='long', glove=True, feet='combat', left=True, waist=0.34, leg_hem=0.2,
+              skin_box=[[826, 872, 902, 963], [826, 872, 902, 963]], rules=_BOOT([516, 867, 642, 976])),   # manica lunga: la stoffa del campione
+}
+CASCO = dict(views=('casco_f', 'casco_p', 'casco_b'), k_head=0.0019, zbot=-0.1, neck_r=0.056, neck_ext=0.1)
+VISO = dict(k_head=0.0018, neck_ext=0.07, neck_t=(0.6, 0.8))
+# NPC di Villa Angeli: k_head e zbot dal disegno (dove sta il mento), neck_t = dove cercare il collo
+_P = lambda i, x0, y0, x1, y1: [[i, x0, y0, x1, y1], [i, x0, y0, x1, y1]]  # noqa: E731  stoffa delle maniche lunghe (dal busto)
+NPC = {
+    'npc1': dict(sheet='disegno_npc1_ines', sleeve='long', fore_cloth=True, feet='combat', left=True, waist=0.31, leg_hem=0.2,
+                 k_head=0.0016, zbot=-0.233, neck_t=(0.57, 0.75), skin_box=_P(3, 0.1, 0.55, 0.2, 0.75), rules=_BOOT([529, 891, 610, 1004])),
+    'npc2': dict(sheet='disegno_npc2_tullio', sleeve='long', fore_cloth=True, feet='combat', left=True, waist=0.36, leg_hem=0.2,
+                 k_head=0.00156, zbot=-0.142, neck_t=(0.75, 0.95), skin_box=_P(3, 0.08, 0.5, 0.18, 0.7), rules=_BOOT([562, 857, 707, 976])),
+    'npc3': dict(sheet='disegno_npc3_gina', sleeve='long', fore_cloth=True, feet='combat', left=False, waist=0.31, leg_hem=0.2,
+                 k_head=0.0016, zbot=-0.252, neck_t=(0.5, 0.7), skin_box=_P(3, 0.1, 0.5, 0.2, 0.75), rules=_BOOT([585, 873, 711, 976])),
+    'npc4': dict(sheet='disegno_npc4_dora', sleeve='long', fore_cloth=True, feet='sneaker', left=False, waist=0.31, leg_hem=0.05,
+                 k_head=0.00134, zbot=-0.173, neck_t=(0.68, 0.85), skin_box=_P(3, 0.08, 0.45, 0.18, 0.7), rules=_SHOE([533, 916, 654, 977])),
+    'npc5': dict(sheet='disegno_npc5_bruno', sleeve='elbow', feet='sneaker', left=True, waist=0.38, leg_hem=0.05,
+                 k_head=0.0014, zbot=-0.166, neck_t=(0.7, 0.88), rules=_SHOE([548, 872, 626, 975])),
+    'npc6': dict(sheet='disegno_npc6_aldo', sleeve='short', feet='welly', left=True, waist=0.35, leg_hem=0.38,
+                 k_head=0.00148, zbot=-0.17, neck_t=(0.7, 0.88), rules=_BOOT([568, 873, 656, 974])),
+    'npc7': dict(sheet='disegno_npc7_wanda', sleeve='short', feet='sneaker', left=True, waist=0.3, leg_hem=0.05, hem=0.98,
+                 k_head=0.00144, zbot=-0.221, neck_t=(0.62, 0.8), rules=_SHOE([564, 910, 664, 978])),
+    'npc8': dict(sheet='disegno_npc8_ivano', sleeve='long', fore_cloth=True, feet='combat', left=True, waist=0.35, leg_hem=0.2,
+                 k_head=0.0015, zbot=-0.148, neck_t=(0.75, 0.92), skin_box=_P(3, 0.06, 0.5, 0.16, 0.72), rules=_BOOT([543, 852, 657, 984])),
+}
+for _k, _c in NPC.items():
+    VIVI[_k]['misura'] = dict(_c, neck_ext=0.07)
+for _n in ('1', '2'):
+    VIVI[f'giocatore{_n}']['misura'] = dict(SOPR[_n], **CASCO)
+    VIVI[f'giocatore{_n}_sicuro']['misura'] = dict(SOPR[_n], **VISO)
+
 
 def _spec(v):
     if v['body'] == 'casco':
@@ -134,8 +171,27 @@ def _project_head(tav, objs):
         o.data.materials.clear(); o.data.materials.append(mat)
 
 
+def build_misura(key, v):
+    """Corpo da zombi di base rifatto su misura dalle sagome della tavola disegnata, poi proiezione esatta."""
+    cfg = v['misura']
+    U.clear(); U.ROD[0] = False
+    co = U.stage()
+    M = U.build(dict(kind='zombie', skin=v.get('skin', '#d6a682'), shirt='#888888', pants='#555555', anims=v['anims']))
+    U.su_misura(M, cfg['sheet'], cfg)
+    U.reset(); bpy.context.view_layer.update()
+    old = atlas.SRC
+    atlas.SRC = SRC; atlas._REG = None
+    try:
+        U.su_misura_texture(cfg['sheet'], cfg)
+    finally:
+        atlas.SRC = old; atlas._REG = None
+    return v, co
+
+
 def build(key):
     v = VIVI[key]
+    if v.get('misura'):
+        return build_misura(key, v)
     U.clear(); U.ROD[0] = False
     co = U.stage()
     spec = _spec(v)

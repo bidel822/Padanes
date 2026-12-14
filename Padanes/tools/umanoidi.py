@@ -44,8 +44,8 @@ for _n in (1, 2):
     SPECS[f'giocatore{_n}_sicuro'] = dict(SPECS[f'giocatore{_n}'])
 # zombi: stessi campi di "look" in js/data.js
 ZLOOKS = {
-    'ciabattone': dict(skin='#8fa77a', shirt='#c98fbf', pants='#6a5c7a', extra='slippers'),
-    'postino': dict(skin='#97a983', shirt='#4a6aa8', pants='#2e3a5a', hat='cap', capColor='#2e3a5a', extra='bag'),
+    'ciabattone': dict(skin='#8fa77a', shirt='#c98fbf', pants='#6a5c7a', extra='slippers', custom='misura', sheet='ciabattone'),
+    'postino': dict(skin='#97a983', shirt='#4a6aa8', pants='#2e3a5a', hat='cap', capColor='#2e3a5a', extra='bag', custom='postino'),
     'muratore': dict(skin='#8ea07a', shirt='#ff8a1e', pants='#4a4a3a', hat='helmet', extra='vest', big=True),
     'bimbo': dict(skin='#9ab884', shirt='#ffd23a', pants='#3a7ad0', hat='cap', capColor='#c8b090', small=True),
     'pescatore': dict(skin='#869c78', shirt='#5a7a4a', pants='#3a4a3a', hat='bucket', extra='rod', ortho=4.0),
@@ -55,7 +55,7 @@ ZLOOKS = {
     'tuffatore': dict(skin='#7fa38a', shirt=None, pants='#d02a2a', hat='goggles'),
     'impiegato': dict(skin='#8f9f80', shirt='#d8d8c8', pants='#3a3a4a', extra='tie'),
     'vigile': dict(skin='#8b9c7c', shirt='#1a2a4a', pants='#1a2a4a', hat='vigile', extra='belt', big=True),
-    'giardiniere': dict(skin='#8fa37c', shirt='#3a7a3a', pants='#5a4a3a', hat='bucket', extra='strimmer'),
+    'giardiniere': dict(skin='#8fa37c', shirt='#3a7a3a', pants='#5a4a3a', hat='bucket', extra='strimmer', custom='misura', sheet='giardiniere'),
     'signora': dict(skin='#93a483', shirt='#8a5a8a', pants='#4a3a4a', extra='trolley', skirt=0.62),
     'clown': dict(skin='#b4c8a0', shirt='#ff3a6a', pants='#3a7aff', hat='clown', extra='ruff'),
     'cacciatore': dict(skin='#869c78', shirt='#ff7a1a', pants='#4a4a2a', hat='cap', capColor='#5a6a3a', gun='rifle'),
@@ -75,6 +75,14 @@ ATLAS_OPTS = {
     'garzone': dict(extra=('Grembiule',)),
     'rezdora': dict(extra=('Grembiule',)),
     'macellaio': dict(extra=('Grembiule',)),
+}
+# zombi rifatti su misura dalle sagome della tavola (vedi su_misura): maniche, calzature e regole delle calzature
+MISURA = {
+    'ciabattone': dict(sleeve='elbow', feet='slipper', waist=0.36, hem=0.8, rules=[
+        dict(objs=(f'Ciabatta{s}', f'CiabattaTomaia{s}'), mode='box6', stretch=True,
+             faces={'z': [7, 0, 1, 1, 0], 'y': [11, 0, 0, 1, 1], 'x': [11, 0, 0.2, 0.12, 0.9]}) for s in 'SD']),
+    'giardiniere': dict(sleeve='elbow', feet='welly', glove=True, hem=0.93, strimmer=True, drop=('Cappello', 'Tesa', 'Asta', 'Testina'), rules=[
+        dict(objs=(f'Stivale{s}', f'StivaleGambale{s}'), mode='side', L=20, R=20, lh=True, rh=True) for s in 'SD']),
 }
 for k, v in ZLOOKS.items():
     SPECS[k] = dict(kind='zombie', anims=ZOMB, **v)
@@ -142,6 +150,7 @@ def mats_for(spec):
 COLL = None
 PIV = {}
 ROD = [False]  # il personaggio corrente ha la canna da pesca
+STRIM = [False]  # ... o il decespugliatore
 
 
 def pivot(name, parent=None, loc=(0, 0, 0)):
@@ -293,6 +302,10 @@ def build(spec):
         ellipsoid(f'Mano{side}', (0.05, 0.04, 0.065), M['leather'] if mask else M['skin'], hand, (0.01, 0, 0))
     if not mask:
         accessories(spec, M)
+    if spec.get('custom') == 'postino':
+        postino_rifai(M)
+    elif spec.get('custom') == 'misura':
+        su_misura(M, spec['sheet'], MISURA[spec['sheet']])
     return M
 
 
@@ -408,6 +421,433 @@ def accessories(spec, M):
         rbox('Lama', (0.14, 0.01, 0.12), plain('Lama', (0.75, 0.78, 0.8), metal=0.9, rough=0.25), PIV['ManoD'], (0.07, 0, 0.17), bevel=0.003)
 
 
+# ------------------------------------------------------------------ postino su misura (tavola art/texture_zombi/postino)
+# Le misure seguono i disegni della tavola (circa 1,15 mm per pixel): testa con berretto a visiera,
+# polo a maniche corte, bermuda cargo al ginocchio, polpacci e braccia nudi, scarpe da ginnastica,
+# borsa a tracolla sul fianco destro e una lettera in mano.
+def _del(*prefixes):
+    for o in [o for o in COLL.objects if o.type == 'MESH' and o.name.startswith(prefixes)]:
+        bpy.data.objects.remove(o)
+
+
+def band(name, pts, w, th, mat, parent):
+    """Cinghia piatta lungo una spezzata: pts = [(punto, normale fuori dal corpo), ...] nel perno."""
+    bm = bmesh.new()
+    P = [Vector(p) for p, _ in pts]
+    rings = []
+    for i, (p, nrm) in enumerate(zip(P, [Vector(n).normalized() for _, n in pts])):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        o = (nrm - t * nrm.dot(t)).normalized()
+        sd = t.cross(o).normalized()
+        rings.append([bm.verts.new(p + sd * a * w / 2 + o * b * th / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(4):
+            bm.faces.new((a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]))
+    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return finish(name, bm, mat, parent, (0, 0, 0), (0, 0, 0), smooth=False)
+
+
+def postino_rifai(M):
+    _del('Busto', 'Bacino', 'Coscia', 'Stinco', 'Piede', 'Deltoide', 'Braccio', 'Mano', 'Collo', 'Testa', 'Mascella',
+         'Orbita', 'Occhio', 'Bocca', 'Macchia', 'Berretto', 'Visiera', 'Borsa', 'Tracolla')
+    nudo = plain('Nudo postino', lin('#97a983'), rough=0.6)      # polpacci e braccia: tavola via regole
+    scarpa = plain('Scarpe postino', lin('#d8d0c0'), rough=0.7)
+    cuoio = plain('Cinghia postino', lin('#7a4a26'), rough=0.6)
+    cap = plain('Berretto postino', lin('#2e3a5a'), rough=0.7)
+    Hp, Sp, Ch, Nk, H = PIV['Bacino'], PIV['Schiena'], PIV['Petto'], PIV['Collo'], PIV['Testa']
+    # polo larga e un po' lunga, colletto
+    loft('Busto', [(-0.09, 0.125, 0.185, 0.01), (0.1, 0.12, 0.175, 0.01), (0.3, 0.13, 0.18, 0.02), (0.4, 0.12, 0.2, 0.0),
+                   (0.47, 0.09, 0.13, 0.0), (0.51, 0.06, 0.07, 0.01)], M['shirt'], Sp, n=24)
+    torus('Colletto', 0.062, 0.017, M['shirt'], Ch, (0.012, 0, 0.088), sc=(1.05, 1.15, 0.8))
+    # bermuda: vita e due gambe larghe fin sotto il ginocchio
+    loft('Bacino', [(-0.1, 0.135, 0.19, 0), (0.06, 0.135, 0.178, 0)], M['pants'], Hp, n=22)
+    for side, k in (('S', 1), ('D', -1)):
+        loft(f'Coscia{side}', [(-0.5, 0.093, 0.098, 0.012), (-0.25, 0.1, 0.103, 0.0), (0.0, 0.1, 0.106, 0.0), (0.05, 0.088, 0.094, 0.0)],
+             M['pants'], PIV[f'Anca{side}'], n=20)
+        loft(f'Polpaccio{side}', [(-0.43, 0.033, 0.033, 0.0), (-0.36, 0.036, 0.036, 0.0), (-0.14, 0.055, 0.05, -0.008),
+                                  (-0.03, 0.05, 0.048, 0.0), (0.0, 0.046, 0.046, 0.0)], nudo, PIV[f'Ginocchio{side}'])
+        # scarpa da ginnastica (anelli lungo il piede: tacco -> punta)
+        loft(f'Scarpa{side}', [(-0.07, 0.028, 0.033, 0.045), (-0.04, 0.045, 0.044, 0.03), (0.03, 0.046, 0.049, 0.028),
+                               (0.11, 0.032, 0.048, 0.04), (0.17, 0.023, 0.04, 0.048), (0.195, 0.012, 0.024, 0.055)],
+             scarpa, PIV[f'Caviglia{side}'], rot=(0, d(90), 0))
+        # manica corta svasata, braccio nudo, mano con dita e pollice
+        loft(f'Manica{side}', [(-0.17, 0.072, 0.07, 0.0), (-0.05, 0.076, 0.073, 0.0), (0.02, 0.07, 0.068, 0.0), (0.05, 0.04, 0.04, 0.0)],
+             M['shirt'], PIV[f'Spalla{side}'])
+        tube(f'Braccio{side}', 0.05, 0.043, 0.3, nudo, PIV[f'Spalla{side}'])
+        hand = PIV[f'Mano{side}']
+        rbox(f'Mano{side}', (0.07, 0.03, 0.085), M['skin'], hand, (0.005, 0, -0.035), bevel=0.012)
+        rbox(f'ManoDita{side}', (0.066, 0.026, 0.07), M['skin'], hand, (0.012, 0, -0.1), rot=(0, d(-12), 0), bevel=0.01)
+        ellipsoid(f'ManoPollice{side}', (0.016, 0.013, 0.03), M['skin'], hand, (0.04, 0.014 * k, -0.04), rot=(0, d(-30), 0), segs=10)
+    # collo e testa magri, naso, orecchie (misure prese dal fronte e dal profilo della tavola)
+    loft('Collo', [(-0.011, 0.05, 0.05, -0.012), (0.06, 0.048, 0.046, -0.01), (0.12, 0.045, 0.045, -0.005)], M['skin'], Nk)
+    loft('Testa', [(-0.09, 0.018, 0.022, 0.066), (-0.075, 0.043, 0.035, 0.043), (-0.049, 0.05, 0.056, 0.042), (-0.015, 0.082, 0.066, 0.012),
+                   (0.02, 0.084, 0.068, 0.008), (0.045, 0.0835, 0.069, 0.0065), (0.08, 0.078, 0.066, 0.0065), (0.11, 0.065, 0.056, 0.005),
+                   (0.135, 0.035, 0.03, 0.005)], M['skin'], H, n=24)
+    ellipsoid('TestaNaso', (0.017, 0.014, 0.022), M['skin'], H, (0.095, 0, -0.005), segs=12)
+    for sy in (0.069, -0.069):
+        ellipsoid(f'TestaOrecchio{sy}', (0.012, 0.012, 0.027), M['skin'], H, (-0.013, sy, 0.006), segs=12)
+    # berretto da postino inclinato all'indietro: fascia, cupola che si allarga, visiera calata sugli occhi
+    loft('Berretto', [(0.0, 0.088, 0.084, 0.0), (0.016, 0.089, 0.085, 0.0), (0.04, 0.106, 0.096, 0.01), (0.062, 0.104, 0.094, 0.016),
+                      (0.07, 0.085, 0.078, 0.018)], cap, H, loc=(0.003, 0, 0.056), rot=(0, d(-17), 0), n=24)
+    rbox('Visiera', (0.1, 0.15, 0.008), cap, H, (0.095, 0, 0.06), rot=(0, d(18), 0), bevel=0.004)
+    # borsa sul fianco destro, tracolla dalla spalla sinistra (davanti in diagonale, dietro sulla schiena)
+    rbox('Borsa', (0.3, 0.08, 0.23), cuoio, Hp, (0.02, -0.255, -0.08), bevel=0.02)
+    band('Tracolla', [((0.1, -0.245, -0.4), (0.3, -1, 0)), ((0.095, -0.15, -0.3), (1, -0.6, 0)), ((0.152, 0.0, -0.15), (1, 0, 0)),
+                      ((0.1, 0.11, 0.0), (1, 0.3, 0.3)), ((0.05, 0.145, 0.05), (0.4, 0.3, 1)), ((-0.02, 0.15, 0.055), (0, 0.3, 1)),
+                      ((-0.095, 0.11, 0.0), (-1, 0.3, 0.3)), ((-0.118, 0.0, -0.15), (-1, 0, 0)), ((-0.07, -0.15, -0.3), (-1, -0.6, 0)),
+                      ((-0.07, -0.245, -0.4), (-0.3, -1, 0))], 0.042, 0.008, cuoio, Ch)
+    # la lettera da consegnare, stretta tra le dita
+    rbox('Lettera', (0.12, 0.005, 0.08), plain('Lettera', lin('#f0e6cc')), PIV['ManoD'], (0.07, 0.0, -0.105), rot=(0, d(-12), 0), bevel=0.002)
+
+
+def postino_texture():
+    import atlas
+    atlas.apply('postino', COLL)
+    atlas.apply_rules('postino', COLL, [
+        # braccia e polpacci nudi: l'avambraccio disegnato (senza la mano)
+        dict(objs=('Braccio', 'Polpaccio'), mode='limb', box=[[7, 0.04, 0.02, 0.48, 0.62], [7, 0.52, 0.02, 0.96, 0.62]], dir='D'),
+        dict(objs=('Scarpa',), mode='side', L=13, R=13, lh=False, rh=False),
+        dict(objs=('Borsa',), mode='box6', stretch=True, faces={'y': [8, 0.04, 0.33, 0.96, 0.99], 'x': [8, 0.02, 0.5, 0.1, 0.95], 'z': [8, 0.1, 0.34, 0.9, 0.42]}),
+        dict(objs=('Lettera',), mode='box6', stretch=True, faces={'y': 16, 'x': [16, 0, 0, 0.1, 1], 'z': [16, 0, 0, 1, 0.1]}),
+    ])
+
+
+# ------------------------------------------------------------------ su misura dalle sagome delle tavole
+# tools/sagome.py misura riga per riga i disegni (testa fronte/profilo/retro, busto, pantaloni). Qui le stesse
+# misure diventano anelli di loft e ogni pezzo ricorda come i suoi punti tornano nei pixel della tavola, cosi'
+# la texture combacia per costruzione. Braccia, mani e calzature restano a parti rigide sui perni di sempre:
+# le animazioni (e la loro fluidita') non cambiano.
+SAG = {}
+MAPS = {}   # nome oggetto -> (perno di riferimento o None = Radice, funzione(punto, normale) -> (px, py))
+
+
+def sagome(sheet):
+    if not SAG:
+        for d_ in ('texture_zombi', 'texture_personaggi'):      # zombi e tavole disegnate dei vivi
+            p_ = os.path.join(ART, d_, 'sagome.json')
+            if os.path.exists(p_):
+                with open(p_, encoding='utf-8') as f:
+                    SAG.update(json.load(f))
+    return SAG[sheet]
+
+
+def _outer(sheet, role):
+    import numpy as np
+    r = sagome(sheet)[role]['rows']
+    return (np.array([q[0] for q in r], float), np.array([q[1][0][0] for q in r], float), np.array([q[1][-1][1] for q in r], float))
+
+
+def _central(sheet, role):
+    import numpy as np
+    S = sagome(sheet)[role]
+    cx = (S['box'][0] + S['box'][2]) / 2
+    A, B = [], []
+    for _, runs in S['rows']:
+        u = min(runs, key=lambda u: 0 if u[0] <= cx <= u[1] else min(abs(u[0] - cx), abs(u[1] - cx)))
+        A.append(u[0]); B.append(u[1])
+    return np.array([q[0] for q in S['rows']], float), np.array(A, float), np.array(B, float)
+
+
+def _liscia(a, w=3):
+    """Mediana (toglie ciuffi e sbavature di una riga) poi media mobile corta: le tese dei cappelli restano."""
+    import numpy as np
+    a = np.asarray(a, float)
+    p = np.pad(a, w // 2, mode='edge')
+    med = np.median(np.lib.stride_tricks.sliding_window_view(p, w), axis=1)
+    p = np.pad(med, 1, mode='edge')
+    return (p[:-2] + p[1:-1] + p[2:]) / 3
+
+
+def loft2(name, secs, mat, parent, n=22):
+    """Anelli ellittici (z, rx, ry, cx, cy) dal basso all'alto, chiusi."""
+    bm = bmesh.new()
+    rings = []
+    for z, rx, ry, cx, cy in secs:
+        rx, ry = max(rx, 0.003), max(ry, 0.003)
+        rings.append([bm.verts.new((cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n), z)) for i in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return finish(name, bm, mat, parent, (0, 0, 0), (0, 0, 0))
+
+
+def testa_sagoma(sheet, mat, k=0.0013, left=False, zbot=-0.141, neck_x=-0.012, N=96, no_back=False, views=('head_f', 'head_p', 'head_b'),
+                 neck_r=None, neck_ext=0.0, neck_t=(0.62, 0.97)):
+    """Testa (con cappello) e collo dalle sagome di fronte e profilo; coordinate nel perno Testa."""
+    import numpy as np
+    yF, aF, bF = _outer(sheet, views[0]); yP, aP, bP = _outer(sheet, views[1]); yB, aB, bB = _outer(sheet, views[2])
+    hF, hP, hB = yF[-1] - yF[0], yP[-1] - yP[0], yB[-1] - yB[0]
+    Hh = hF * k; kP, kB = Hh / hP, Hh / hB
+    ztop = zbot + Hh
+    T = np.linspace(0, 1, N)
+    fy, py = yF[0] + T * hF, yP[0] + T * hP
+    ry = _liscia((np.interp(fy, yF, bF) - np.interp(fy, yF, aF)) * k / 2)
+    pa, pb = _liscia(np.interp(py, yP, aP)), _liscia(np.interp(py, yP, bP))
+    sg = -1.0 if left else 1.0
+    fr, bk = (pa, pb) if left else (pb, pa)
+    idx = np.where((T >= neck_t[0]) & (T <= neck_t[1]))[0]
+    tn = int(idx[np.argmin(ry[idx])])           # collo: il punto piu' stretto in basso
+    cn = float((pa[tn] + pb[tn]) / 2)
+    xf, xb = neck_x + (fr - cn) * kP * sg, neck_x + (bk - cn) * kP * sg
+    rx, cx = np.abs(xf - xb) / 2, (xf + xb) / 2
+    for i in range(tn, N):                      # niente spalle del disegno sotto il collo
+        ry[i] = min(ry[i], ry[tn] * 1.06); rx[i] = min(rx[i], rx[tn] * 1.06); cx[i] = cx[tn]
+        if neck_t[1] < 0.9:                     # disegni senza collo sotto: collo dritto fino in fondo
+            ry[i], rx[i] = ry[tn], rx[tn]
+    z = ztop - T * Hh
+    ring = lambda i, dz=0.0: (float(z[i] + dz), float(rx[i]), float(ry[i]), float(cx[i]), 0.0)  # noqa: E731
+    loft2('Testa', [ring(i) for i in reversed(range(0, min(N, tn + 5)))], mat, PIV['Testa'], n=28)
+    neck = [ring(i, 0.13) for i in reversed(range(max(0, tn - 8), N))]
+    if neck_r:      # collo fisso (sotto un casco: la sagoma finisce con la maschera)
+        neck = [(q[0], neck_r * 0.95, neck_r, neck_x, 0.0) for q in neck]
+    neck = [(neck[0][0] - neck_ext,) + neck[0][1:]] + neck       # dentro il colletto: niente fessure quando il petto si piega
+    loft2('Collo', neck, mat, PIV['Collo'], n=18)
+    cF, cB = float(np.mean((aF + bF) / 2)), float(np.mean((aB + bB) / 2))
+    y0F, y0P, y0B = float(yF[0]), float(yP[0]), float(yB[0])
+
+    def m(p, n):
+        if n.x > 0.55:
+            return cF + p.y / k, y0F + (ztop - p.z) / k
+        if n.x < -0.55 and not no_back:
+            return cB - p.y / kB, y0B + (ztop - p.z) / kB
+        return cn + (p.x - neck_x) / (kP * sg), y0P + (ztop - p.z) / kP   # (senza retro: la nuca dal profilo)
+    MAPS['Testa'] = MAPS['Collo'] = ('Testa', m)
+
+
+def busto_sagoma(sheet, mat, waist=0.33, ztop=1.49, hem=None, N=64):
+    """Busto (e falde di vestaglie e giacche) dalla sagoma centrale del busto: nel riferimento della Radice."""
+    import numpy as np
+    y, a, b = _central(sheet, 'torso_f')
+    h = y[-1] - y[0]
+    T = np.linspace(0, 1, N); yy = y[0] + T * h
+    A, B = np.interp(yy, y, a), np.interp(yy, y, b)
+    w = _liscia(B - A)
+    k = waist / float(w[(T >= 0.3) & (T <= 0.75)].min())     # in larghezza: la vita
+    kz = (ztop - hem) / h if hem else k                        # in altezza: fino all'orlo voluto (vestaglie, camicie)
+    c = float(np.mean((A + B) / 2))
+    hw = w * k / 2
+    hw = np.where(T < 0.12, np.minimum(hw, 0.215), np.minimum(hw, waist / 2 * 1.35))
+    Ht = h * kz
+    z = ztop - T * Ht
+    rx = np.maximum(hw * 0.66, 0.035)
+    up = [(float(z[i] - 0.97), float(rx[i]), float(hw[i]), 0.01, 0.0) for i in reversed(range(N)) if z[i] >= 0.89]
+    lo = [(float(z[i] - 0.95), float(rx[i]), float(hw[i]), 0.01, 0.0) for i in reversed(range(N)) if z[i] <= 0.96]
+    loft2('Busto', up, mat, PIV['Schiena'], n=26)
+    names = ['Busto']
+    if len(lo) >= 2:
+        loft2('Giaccone', lo, mat, PIV['Falde'], n=26); names.append('Giaccone')
+    yb, ab, bb = _central(sheet, 'torso_b')
+    kb = Ht / (yb[-1] - yb[0]); kbx = kb * k / kz
+    cb = float(np.mean((ab + bb) / 2)); y0, yb0 = float(y[0]), float(yb[0])
+
+    def m(p, n):
+        if n.x >= 0:
+            return c + p.y / k, y0 + (ztop - p.z) / kz
+        return cb - p.y / kbx, yb0 + (ztop - p.z) / kb
+    for nm in names:
+        MAPS[nm] = (None, m)
+    return z[-1]
+
+
+def gambe_sagoma(sheet, mat, waist_w=0.36, zw=1.02, hem=None):
+    """Bacino e gambe (coscia sull'anca, stinco sul ginocchio) dalla sagoma dei pantaloni; restituisce l'orlo."""
+    import numpy as np
+    rows = sagome(sheet)['pants_f']['rows']
+    y0, y1 = rows[0][0], rows[-1][0]
+    tops = rows[:max(3, len(rows) // 25)]
+    wtop = float(np.mean([r[1][-1][1] - r[1][0][0] for r in tops]))
+    k = waist_w / wtop
+    c = float(np.mean([(r[1][0][0] + r[1][-1][1]) / 2 for r in tops]))
+    kz = (zw - hem) / (y1 - y0) if hem else k       # in altezza: fino all'orlo voluto (pantaloni disegnati tozzi)
+    Z = lambda yy: zw - (yy - y0) * kz  # noqa: E731
+    crotch = None
+    for yy, runs in rows:
+        big = [u for u in runs if u[1] - u[0] > wtop * 0.18]
+        if yy > y0 + 0.06 * (y1 - y0) and len(big) >= 2:
+            crotch = yy; break
+    step = max(1, len(rows) // 80)
+    hips, legs = [], {'D': [], 'S': []}
+    for yy, runs in rows[::step] + [rows[-1]]:
+        zz = Z(yy)
+        if crotch is None or yy < crotch:
+            a, b = runs[0][0], runs[-1][1]
+            hw = (b - a) / 2 * k
+            hips.append((zz, hw * 0.72, hw, 0.0, ((a + b) / 2 - c) * k))
+        else:
+            big = sorted(sorted(runs, key=lambda u: u[0] - u[1])[:2])
+            if len(big) < 2:
+                continue
+            for side, (a, b) in zip(('D', 'S'), big):
+                hw = (b - a) / 2 * k
+                legs[side].append((zz, min(hw * 0.95, 0.12), hw, 0.0, ((a + b) / 2 - c) * k))
+    if crotch is not None and hips:
+        hips.append((Z(crotch) - 0.03,) + hips[-1][1:])
+    loft2('Bacino', [(q[0] - 0.95,) + q[1:] for q in reversed(hips)], mat, PIV['Bacino'], n=24)
+    names = ['Bacino']
+    for side, sy in (('S', 0.095), ('D', -0.095)):
+        L = legs[side]
+        if not L:
+            continue
+        L = [(L[0][0] + 0.08,) + L[0][1:]] + L
+        th = [(q[0] - 0.95, q[1], q[2], q[3], q[4] - sy) for q in L if q[0] >= 0.47]
+        sh = [(q[0] - 0.50, q[1], q[2], q[3], q[4] - sy) for q in L if q[0] <= 0.53]
+        if len(th) >= 2:
+            loft2(f'Coscia{side}', list(reversed(th)), mat, PIV[f'Anca{side}'], n=20); names.append(f'Coscia{side}')
+        if len(sh) >= 2:
+            loft2(f'Stinco{side}', list(reversed(sh)), mat, PIV[f'Ginocchio{side}'], n=20); names.append(f'Stinco{side}')
+    rb = sagome(sheet)['pants_b']['rows']
+    tb = rb[:max(3, len(rb) // 25)]
+    kb = (y1 - y0) * kz / (rb[-1][0] - rb[0][0])
+    cb = float(np.mean([(r[1][0][0] + r[1][-1][1]) / 2 for r in tb])); yb0 = rb[0][0]
+
+    def m(p, n):
+        if n.x >= 0:
+            return c + p.y / k, y0 + (zw - p.z) / kz
+        return cb - p.y / (kb * k / kz), yb0 + (zw - p.z) / kb
+    for nm in names:
+        MAPS[nm] = (None, m)
+    return Z(y1)
+
+
+def braccia_misura(M, sleeve='short', glove=False):
+    nudo = plain('Nudo su misura', lin('#97a983'), rough=0.6)
+    for side, k in (('S', 1), ('D', -1)):
+        sh = PIV[f'Spalla{side}']
+        if sleeve == 'short':
+            loft(f'Manica{side}', [(-0.17, 0.072, 0.07, 0.0), (-0.05, 0.076, 0.073, 0.0), (0.02, 0.07, 0.068, 0.0), (0.05, 0.04, 0.04, 0.0)], M['shirt'], sh)
+            tube(f'Braccio{side}', 0.05, 0.043, 0.3, nudo, sh)
+        elif sleeve == 'long':   # manica lunga: il braccio e' tutto stoffa (tavola delle braccia, parte alta)
+            tube(f'Braccio{side}', 0.058, 0.05, 0.3, M['shirt'], sh)
+        else:   # fino al gomito (vestaglia, maniche arrotolate)
+            loft(f'Manica{side}', [(-0.3, 0.056, 0.054, 0.0), (-0.17, 0.064, 0.062, 0.0), (-0.05, 0.075, 0.072, 0.0), (0.02, 0.07, 0.068, 0.0),
+                                   (0.05, 0.04, 0.04, 0.0)], M['shirt'], sh)
+        hand = PIV[f'Mano{side}']
+        g = 1.18 if glove else 1.0
+        rbox(f'Mano{side}', (0.07 * g, 0.03 * g, 0.085 * g), M['skin'], hand, (0.005, 0, -0.035), bevel=0.012)
+        rbox(f'ManoDita{side}', (0.066 * g, 0.026 * g, 0.07 * g), M['skin'], hand, (0.012, 0, -0.1 * g), rot=(0, d(-12), 0), bevel=0.01)
+        ellipsoid(f'ManoPollice{side}', (0.016 * g, 0.013 * g, 0.03 * g), M['skin'], hand, (0.04, 0.014 * k, -0.04), rot=(0, d(-30), 0), segs=10)
+        if glove:
+            loft(f'ManoPolsino{side}', [(-0.01, 0.052, 0.05, 0.0), (0.06, 0.06, 0.058, 0.0), (0.075, 0.056, 0.054, 0.0)], M['skin'], hand)
+
+
+def piedi_misura(kind, hem):
+    """Calzature sulla caviglia (e gambale sul ginocchio per gli stivali); polpacci nudi se l'orlo resta sopra."""
+    m = plain(f'Calzature {kind}', lin('#6a6050'), rough=0.7)
+    nudo = plain('Nudo su misura', lin('#97a983'), rough=0.6)
+    top = 0.13
+    for side in ('S', 'D'):
+        ank, knee = PIV[f'Caviglia{side}'], PIV[f'Ginocchio{side}']
+        if kind == 'slipper':
+            loft(f'Ciabatta{side}', [(-0.075, 0.012, 0.036, 0.062), (-0.03, 0.013, 0.046, 0.062), (0.09, 0.013, 0.052, 0.062),
+                                     (0.17, 0.012, 0.042, 0.062), (0.2, 0.008, 0.024, 0.064)], m, ank, rot=(0, d(90), 0))
+            loft(f'CiabattaTomaia{side}', [(0.02, 0.022, 0.05, 0.045), (0.1, 0.036, 0.055, 0.035), (0.165, 0.03, 0.047, 0.04),
+                                           (0.195, 0.014, 0.028, 0.052)], m, ank, rot=(0, d(90), 0))
+            ellipsoid(f'PiedeNudo{side}', (0.11, 0.042, 0.032), nudo, ank, (0.04, 0, -0.035), segs=14)
+            top = 0.09
+        elif kind in ('welly', 'combat'):
+            big = 1.08 if kind == 'combat' else 1.04
+            loft(f'Stivale{side}', [(-0.075, 0.032, 0.037 * big, 0.043), (-0.04, 0.05, 0.047 * big, 0.027), (0.03, 0.05, 0.052 * big, 0.026),
+                                    (0.12, 0.035, 0.05 * big, 0.04), (0.18, 0.025, 0.042 * big, 0.05), (0.205, 0.013, 0.026 * big, 0.058)],
+                 m, ank, rot=(0, d(90), 0))
+            top = 0.42 if kind == 'welly' else 0.27
+            zt = top - 0.5
+            r0 = 0.066 if kind == 'welly' else 0.058
+            loft2(f'StivaleGambale{side}', [(-0.39, 0.05, 0.05, -0.012, 0.0), (-0.3, r0 * 0.9, r0 * 0.88, 0.0, 0.0), (zt - 0.01, r0, r0 * 0.97, 0.0, 0.0),
+                                            (zt, r0 * 1.04, r0, 0.0, 0.0)], m, knee, n=18)
+        else:
+            loft(f'Scarpa{side}', [(-0.07, 0.028, 0.033, 0.045), (-0.04, 0.045, 0.044, 0.03), (0.03, 0.046, 0.049, 0.028),
+                                   (0.11, 0.032, 0.048, 0.04), (0.17, 0.023, 0.04, 0.048), (0.195, 0.012, 0.024, 0.055)], m, ank, rot=(0, d(90), 0))
+        if hem > top + 0.01:
+            zt = min(0.0, hem - 0.5 + 0.04)
+            R0 = [(-0.43, 0.033, 0.033, 0.0), (-0.36, 0.036, 0.036, 0.0), (-0.14, 0.055, 0.05, -0.008), (-0.03, 0.05, 0.048, 0.0), (0.0, 0.046, 0.046, 0.0)]
+            rr = [q for q in R0 if q[0] < zt] + [(zt,) + R0[-1][1:]]
+            loft(f'Polpaccio{side}', rr, nudo, knee)
+    return top
+
+
+def decespugliatore():
+    """Decespugliatore: motore dietro il fianco destro, asta lunga inclinata verso terra, manubrio a meta' strada,
+    testina con protezione davanti a terra. E' appeso al bacino (stabile in ogni posa); le mani lo raggiungono."""
+    o = plain('Arancio decespugliatore', lin('#ff7a12'), rough=0.4)
+    nero = plain('Nero gomma', lin('#1c1c1c'), rough=0.7)
+    acc = plain('Acciaio', (0.2, 0.2, 0.22), metal=0.9, rough=0.35)
+    g = pivot('Decespugliatore', PIV['Bacino'], (0.02, -0.2, 0.0))
+    tube('Asta decespugliatore', 0.017, 0.015, 1.8, acc, g, (-0.22, 0, 0), rot=(0, d(90), 0), down=False)
+    rbox('Motore', (0.2, 0.15, 0.17), o, g, (-0.33, 0, 0.03), bevel=0.03)
+    rbox('Serbatoio', (0.12, 0.13, 0.07), plain('Serbatoio', lin('#f0e8d8'), rough=0.3), g, (-0.35, 0, -0.08), bevel=0.02)
+    tube('Avviamento', 0.045, 0.045, 0.04, nero, g, (-0.45, 0, 0.03), rot=(0, d(90), 0), down=False)
+    tube('Montante manubrio', 0.012, 0.012, 0.14, nero, g, (0.4, 0, 0), down=False)
+    tube('Manubrio decespugliatore', 0.014, 0.014, 0.5, nero, g, (0.4, -0.25, 0.14), rot=(d(-90), 0, 0), down=False)
+    for sy in (0.21, -0.21):
+        tube(f'Manopola{sy}', 0.02, 0.02, 0.09, o, g, (0.4, sy - 0.045, 0.14), rot=(d(-90), 0, 0), down=False)
+    tube('Rinvio', 0.03, 0.026, 0.09, acc, g, (1.56, 0, 0), rot=(0, d(90), 0), down=False)
+    head = pivot('Testina decespugliatore', g, (1.64, 0, -0.03))
+    tube('Testina filo', 0.055, 0.05, 0.045, o, head, (0, 0, -0.02), down=True)
+    tube('Filo', 0.2, 0.2, 0.004, plain('Filo nylon', lin('#ffe14a'), rough=0.4), head, (0, 0, -0.05), down=True)
+    loft('Protezione', [(-0.005, 0.11, 0.14, -0.06), (0.03, 0.1, 0.13, -0.06)], o, head)
+    STRIM[0] = True
+
+
+def strimmer_pose(anim, i, n, s):
+    """Asta radente che oscilla in cammino, alzata nella carica, falciata di lato nel colpo; mani sull'asta e sul manubrio."""
+    if anim == 'walk':
+        pitch, yaw = 32 - 2 * s, 14 * s
+    elif anim == 'windup':
+        pitch, yaw = 14 - 6 * i, -38 - 8 * i
+    else:
+        pitch, yaw = 36, 30 - 70 * i
+    PIV['Decespugliatore'].rotation_euler = (0, d(pitch), d(yaw))
+    PIV['Testina decespugliatore'].rotation_euler = (0, d(-pitch), 0)       # disco parallelo a terra
+    R('SpallaD', x=d(-2), y=d(-24 - 0.3 * yaw), z=d(0)); R('GomitoD', y=d(-12))
+    R('SpallaS', x=d(-16), y=d(-36 - 0.2 * yaw), z=d(20)); R('GomitoS', y=d(-22))
+
+
+def su_misura(M, sheet, cfg):
+    MAPS.clear()
+    _del('Busto', 'Bacino', 'Coscia', 'Stinco', 'Piede', 'Deltoide', 'Braccio', 'Mano', 'Collo', 'Testa', 'Mascella', 'Orbita', 'Occhio',
+         'Bocca', 'Macchia', 'Falde', 'Gonna', *cfg.get('drop', ()))
+    testa_sagoma(sheet, M['skin'], k=cfg.get('k_head', 0.0013), left=cfg.get('left', False), no_back=cfg.get('no_back', False),
+                 zbot=cfg.get('zbot', -0.141), views=cfg.get('views', ('head_f', 'head_p', 'head_b')),
+                 neck_r=cfg.get('neck_r'), neck_ext=cfg.get('neck_ext', 0.0), neck_t=cfg.get('neck_t', (0.62, 0.97)))
+    busto_sagoma(sheet, M['shirt'], waist=cfg.get('waist', 0.33), hem=cfg.get('hem'))
+    hem = gambe_sagoma(sheet, M['pants'], hem=cfg.get('leg_hem'))
+    braccia_misura(M, cfg.get('sleeve', 'short'), cfg.get('glove', False))
+    piedi_misura(cfg.get('feet', 'sneaker'), hem)
+    if cfg.get('strimmer'):
+        decespugliatore()
+
+
+def su_misura_texture(sheet, cfg):
+    import atlas
+    atlas.apply(sheet, COLL)
+    mat = atlas.material(sheet)
+    root = PIV['Radice']
+    for o in [o for o in COLL.objects if o.type == 'MESH' and o.name.split('.')[0] in MAPS]:
+        ref, fn = MAPS[o.name.split('.')[0]]
+        Mx = (PIV[ref] if ref else root).matrix_world.inverted() @ o.matrix_world
+        Nx = Mx.to_3x3().inverted().transposed()
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        uvl = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            n = (Nx @ f.normal).normalized()
+            f.material_index = 0
+            for l in f.loops:
+                px, py = fn(Mx @ l.vert.co, n)
+                l[uvl].uv = (px / atlas.PX, 1.0 - py / atlas.PX)
+        bm.to_mesh(o.data); bm.free()
+        o.data.materials.clear(); o.data.materials.append(mat)
+    R = atlas.regions(sheet)
+    crop = lambda b, f0, f1: [b[0], b[1] + f0 * (b[3] - b[1]), b[2], b[1] + f1 * (b[3] - b[1])]  # noqa: E731
+    skin = cfg.get('skin_box') or [crop(R['arm_D'], 0.02, 0.6), crop(R['arm_S'], 0.02, 0.6)]
+    objs = ('Braccio', 'Polpaccio', 'Avambraccio') if cfg.get('fore_cloth') else ('Braccio', 'Polpaccio')   # maniche lunghe fino al polso
+    rules = [dict(objs=objs, mode='limb', box=skin, dir='D')] + cfg.get('rules', [])
+    atlas.apply_rules(sheet, COLL, rules)
+
+
+
 # ------------------------------------------------------------------ pose
 def R(name, x=0.0, y=0.0, z=0.0):
     if name in PIV:
@@ -488,6 +928,8 @@ def pose(anim, i, n):
                 R(f'Spalla{side}', x=d(10 * k), y=d(-170 + 115 * i)); R(f'Gomito{side}', y=d(-50 + 45 * i))
         if ROD[0]:
             rod_pose(anim, i, n, s)
+        if STRIM[0]:
+            strimmer_pose(anim, i, n, s)
 
 
 def _world_y(p):
@@ -576,7 +1018,7 @@ def run(keys, preview=False, glb=False):
                 done[key] = PV.export(key)
                 continue
         spec = SPECS[key]
-        clear(); ROD[0] = False
+        clear(); ROD[0] = False; STRIM[0] = False
         co = stage()
         build(spec)
         if glb:
@@ -585,7 +1027,12 @@ def run(keys, preview=False, glb=False):
             if spec['kind'] == 'zombie' and os.path.exists(os.path.join(ART, 'texture_zombi', 'pronte', tav + '.png')):
                 import atlas
                 reset(); bpy.context.view_layer.update()
-                atlas.apply(tav, COLL, **ATLAS_OPTS.get(key, {}))
+                if spec.get('custom') == 'postino':
+                    postino_texture()
+                elif spec.get('custom') == 'misura':
+                    su_misura_texture(tav, MISURA[tav])
+                else:
+                    atlas.apply(tav, COLL, **ATLAS_OPTS.get(key, {}))
             GX.bake_anims(list(PIV.values()), spec['anims'], lambda a, i, n: pose(a, i, n))
             reset()
             done[key] = GX.export(key, COLL, spec['anims'], {'kind': spec['kind']})

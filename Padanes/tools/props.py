@@ -554,19 +554,163 @@ def m_plant(v):
         ellipsoid(f'Foglia{k}', (0.06, 0.13, 0.5), g, p, (0, 0, 0.45), segs=10)
 
 
+def lathe(name, prof, mat, n=40, wave=None, phase=0.0, smooth=True, closed=True):
+    """Solido di rivoluzione dal profilo [(r, z), ...]; i raggi ~0 si chiudono in un punto.
+    wave(a, j) -> fattore del raggio all'angolo a sull'anello j (orli smerlati)."""
+    bm = bmesh.new()
+    rings = []
+    for j, (r, z) in enumerate(prof):
+        ring = []
+        for i in range(n):
+            a = math.tau * i / n + phase
+            k = wave(a, j) if wave else 1.0
+            ring.append(bm.verts.new((r * k * math.cos(a), r * k * math.sin(a), z)))
+        rings.append(ring)
+    for A, B in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0005)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return finish(name, bm, mat, R(), (0, 0, 0), (0, 0, 0), smooth=smooth)
+
+
+def uv_cyl(ob, z0, z1, rep=3.0):
+    """UV per l'acqua che cade: u lungo il giro (rep ripetizioni), v dall'alto (0) al basso (1)."""
+    me = ob.data
+    uvl = me.uv_layers.active or me.uv_layers.new()
+    for poly in me.polygons:
+        us = []
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            us.append((math.atan2(co.y, co.x) / math.tau + 0.5) * rep)
+        lo = min(us)
+        for li, u in zip(poly.loop_indices, us):
+            co = me.vertices[me.loops[li].vertex_index].co
+            if u - lo > rep * 0.5:
+                u -= rep               # faccia sulla cucitura: niente giro all'indietro
+            uvl.data[li].uv = (u, (z1 - co.z) / max(1e-4, z1 - z0))
+
+
+def curtain(name, r0, z0, r1, z1, mat, n=48, k=12, bulge=0.5):
+    """Velo d'acqua che cade dall'orlo (r0, z0) fino a (r1, z1): si allarga subito e poi scende quasi dritto."""
+    prof = [(r0 + (r1 - r0) * (t ** bulge), z0 + (z1 - z0) * t * t * 0.35 + (z1 - z0) * t * 0.65) for t in (i / k for i in range(k + 1))]
+    bm = bmesh.new()
+    rings = [[bm.verts.new((r * math.cos(math.tau * i / n), r * math.sin(math.tau * i / n), z)) for i in range(n)] for r, z in prof]
+    for A, B in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    ob = finish(name, bm, mat, R(), (0, 0, 0), (0, 0, 0))
+    uv_cyl(ob, min(z0, z1), max(z0, z1), rep=4.0)
+    return ob
+
+
+def arc(name, a, b, h, r, mat, k=14, n=10):
+    """Getto ad arco da a a b con freccia h (tubo che segue la parabola), UV v lungo il getto."""
+    a, b = Vector(a), Vector(b)
+    pts = [a.lerp(b, t) + Vector((0, 0, 4 * h * t * (1 - t))) for t in (i / k for i in range(k + 1))]
+    bm = bmesh.new()
+    rings = []
+    for j, p in enumerate(pts):
+        tg = (pts[min(j + 1, k)] - pts[max(j - 1, 0)]).normalized()
+        s = tg.cross(Vector((0, 0, 1)))
+        s = s.normalized() if s.length > 1e-4 else Vector((1, 0, 0))
+        u = s.cross(tg).normalized()
+        rr = r * (0.7 + 0.6 * j / k)
+        rings.append([bm.verts.new(p + (s * math.cos(math.tau * i / n) + u * math.sin(math.tau * i / n)) * rr) for i in range(n)])
+    for A, B in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    ob = finish(name, bm, mat, R(), (0, 0, 0), (0, 0, 0))
+    me = ob.data
+    uvl = me.uv_layers.active
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            j, i = divmod(vi, n)
+            uvl.data[li].uv = (i / n, j / k)
+    return ob
+
+
 def m_fountain(v):
-    stone = T('Pietra', 'concrete_floor_worn_001', 0.8, (1.1, 1.05, 0.95))
-    cylz('Vasca', 2.3, 0.55, stone, (0, 0, 0))
-    torus('Bordo', 2.25, 0.1, stone, R(), (0, 0, 0.55))
-    disk('Acqua', 2.12, 2.12, 0.57, P('Acqua fontana', '#2a6a8a', rough=0.03))
-    cylz('Colonna', 0.25, 1.5, stone, (0, 0, 0.4), r2=0.18)
-    loft('Coppa', [(0, 0.12, 0.12, 0), (0.15, 0.6, 0.6, 0), (0.25, 0.85, 0.85, 0), (0.3, 0.85, 0.85, 0)], stone, R(), (0, 0, 1.75))
-    disk('Acqua coppa', 0.78, 0.78, 2.07, P('Acqua fontana', '#2a6a8a', rough=0.03))
-    cylz('Pinnacolo', 0.1, 0.45, stone, (0, 0, 2.0), r2=0.06)
-    ellipsoid('Pigna', (0.12, 0.12, 0.16), stone, R(), (0, 0, 2.5), segs=12)
-    for k in range(6):
-        a = k * math.tau / 6
-        ellipsoid(f'Zampillo{k}', (0.05, 0.05, 0.25), alpha(P('Zampillo', '#d0f0ff', rough=0.05, emit=lin('#a0e0ff'), strength=0.6), 0.5), R(), (0.7 * math.cos(a), 0.7 * math.sin(a), 1.75), rot=(d(25) * math.sin(a), d(-25) * math.cos(a), 0), segs=8)
+    """Fontana di Villa Angeli: vasca ottagonale con specchiature, due coppe smerlate su balaustri, zampillo
+    a ombrello, quattro delfini che sputano nella vasca; muschio, foglie e monetine. I materiali 'Acqua*',
+    'Cascata*', 'Getto*' e 'Schiuma*' in gioco diventano shader animati (view3d.gd, _fontana)."""
+    rnd = random.Random(11)
+    stone = T('Pietra fontana', 'concrete_floor_worn_001', 0.7, (1.12, 1.06, 0.96))
+    dark = T('Pietra scura', 'concrete_floor_worn_001', 0.9, (0.78, 0.76, 0.7))
+    moss = P('Muschio', '#3e5626', rough=0.95)
+    ph = math.tau / 16                        # una faccia dell'ottagono verso la camera
+    # gradino e vasca ottagonali
+    lathe('Gradino', [(0.001, 0), (2.5, 0), (2.5, 0.06), (2.44, 0.09), (0.001, 0.09)], dark, n=8, phase=ph, smooth=False)
+    lathe('Vasca', [(0.001, 0.09), (2.22, 0.09), (2.22, 0.16), (2.18, 0.2), (2.18, 0.56), (2.3, 0.6), (2.3, 0.72), (1.9, 0.72),
+                    (1.9, 0.62), (1.95, 0.58), (1.95, 0.14), (0.001, 0.14)], stone, n=8, phase=ph, smooth=False)
+    ap = math.cos(math.pi / 8) * 2.18        # apotema del fianco
+    for i in range(8):
+        a = ph + math.tau * i / 8 + math.pi / 8
+        side = 2 * 2.18 * math.sin(math.pi / 8)
+        box(f'Specchiatura{i}', (0.03, side * 0.72, 0.24), dark, (math.cos(a) * (ap + 0.012), math.sin(a) * (ap + 0.012), 0.38),
+            rot=(0, 0, a), bevel=0.012)
+        for sz in (0.18, 0.62):
+            pass
+    # muschio sulla base e sull'orlo
+    for i in range(14):
+        a = rnd.uniform(0, math.tau)
+        rr = rnd.uniform(0.06, 0.16)
+        ellipsoid(f'Muschio{i}', (rr * 1.6, rr, 0.035), moss, R(), (math.cos(a) * 2.2, math.sin(a) * 2.2, 0.16 if i % 2 else 0.72),
+                  rot=(0, 0, a + math.pi / 2), segs=10)
+    # fondo, monetine e acqua della vasca
+    lathe('Fondo vasca', [(0.001, 0.15), (1.94, 0.15), (1.94, 0.16), (0.001, 0.16)], P('Fondo muschioso', '#24301e', rough=0.9), n=8, phase=ph, smooth=False)
+    gold = P('Monetine', '#c8a040', metal=0.8, rough=0.35)
+    for i in range(9):
+        a, rr = rnd.uniform(0, math.tau), rnd.uniform(1.35, 1.85)
+        cylz(f'Moneta{i}', 0.035, 0.006, gold, (math.cos(a) * rr, math.sin(a) * rr, 0.16))
+    lathe('Acqua vasca', [(0.001, 0.56), (1.93, 0.56)], P('Acqua vasca', '#1f4a52', rough=0.05), n=8, phase=ph, smooth=False)
+    # foglie che galleggiano
+    for i in range(7):
+        a, rr = rnd.uniform(0, math.tau), rnd.uniform(1.45, 1.85)
+        col = rnd.choice(['#6a5a22', '#4a6a24', '#7a4a1a'])
+        ellipsoid(f'Foglia{i}', (0.07, 0.04, 0.006), P(f'Foglia {col}', col, rough=0.8), R(), (math.cos(a) * rr, math.sin(a) * rr, 0.566),
+                  rot=(0, 0, rnd.uniform(0, math.tau)), segs=8)
+    # balaustro centrale e coppa grande smerlata
+    lathe('Piedistallo', [(0.001, 0.14), (0.62, 0.14), (0.62, 0.3), (0.5, 0.36), (0.32, 0.44), (0.22, 0.6), (0.2, 0.95), (0.3, 1.1),
+                          (0.28, 1.18), (0.16, 1.3), (0.2, 1.36), (0.001, 1.38)], stone, n=32)
+    sc = lambda a, j: 1.0 + (0.035 * math.cos(8 * a) if j >= 3 else 0.0)  # noqa: E731  orlo a otto lobi
+    lathe('Coppa grande', [(0.001, 1.3), (0.26, 1.33), (0.62, 1.42), (0.96, 1.53), (1.08, 1.6), (1.1, 1.67), (1.02, 1.68), (0.92, 1.62),
+                           (0.5, 1.57), (0.001, 1.56)], stone, n=64, wave=sc)
+    for i in range(8):        # gocciolatoi sotto i lobi
+        a = math.tau * i / 8
+        ellipsoid(f'Gocciolatoio{i}', (0.06, 0.05, 0.05), stone, R(), (math.cos(a) * 1.13, math.sin(a) * 1.13, 1.6), segs=10)
+    lathe('Acqua coppa', [(0.001, 1.64), (1.0, 1.64)], P('Acqua coppa', '#25525a', rough=0.05), n=48)
+    # secondo balaustro, coppa piccola, pigna e zampillo
+    lathe('Stelo', [(0.001, 1.56), (0.17, 1.57), (0.12, 1.75), (0.19, 1.9), (0.1, 2.05), (0.15, 2.18), (0.001, 2.2)], stone, n=24)
+    lathe('Coppa piccola', [(0.001, 2.15), (0.12, 2.17), (0.35, 2.27), (0.53, 2.36), (0.56, 2.43), (0.5, 2.44), (0.3, 2.37),
+                            (0.001, 2.35)], stone, n=48, wave=lambda a, j: 1.0 + (0.04 * math.cos(6 * a) if j >= 3 else 0.0))
+    lathe('Acqua coppina', [(0.001, 2.4), (0.49, 2.4)], P('Acqua coppina', '#25525a', rough=0.05), n=32)
+    lathe('Vasetto', [(0.001, 2.38), (0.07, 2.39), (0.05, 2.46), (0.09, 2.5), (0.001, 2.52)], stone, n=16)
+    ellipsoid('Pigna', (0.08, 0.08, 0.13), stone, R(), (0, 0, 2.62), segs=12)
+    # acqua che cade (velo dall'orlo delle coppe, ombrello dello zampillo) e schiuma dove arriva
+    cas = P('Cascata', '#cfefff', rough=0.05)
+    lathe('Getto zampillo', [(0.025, 2.7), (0.012, 3.02), (0.001, 3.04)], P('Getto zampillo', '#d8f4ff', rough=0.05), n=12)
+    curtain('Cascata ombrello', 0.03, 3.02, 0.47, 2.41, cas, n=40, k=10, bulge=0.45)
+    curtain('Cascata coppa piccola', 0.565, 2.43, 0.66, 1.65, cas, n=48)
+    curtain('Cascata coppa grande', 1.115, 1.66, 1.3, 0.57, cas, n=64)
+    foam = P('Schiuma', '#ffffff', rough=0.3)
+    torus('Schiuma vasca', 1.3, 0.06, foam, R(), (0, 0, 0.57), sc=(1, 1, 0.4))
+    torus('Schiuma coppa', 0.66, 0.035, foam, R(), (0, 0, 1.65), sc=(1, 1, 0.4))
+    torus('Schiuma coppina', 0.46, 0.025, foam, R(), (0, 0, 2.41), sc=(1, 1, 0.4))
+    # quattro delfini sull'orlo che sputano verso il centro
+    for i in range(4):
+        a = math.tau * i / 4 + math.pi / 4
+        ca, sa = math.cos(a), math.sin(a)
+        p = pivot(f'Delfino{i}', R(), (ca * 2.02, sa * 2.02, 0.74)); p.rotation_euler = (0, 0, a + math.pi)
+        ellipsoid(f'Delfino{i}', (0.16, 0.09, 0.1), stone, p, (0.02, 0, 0.1), rot=(0, d(-20), 0), segs=14)
+        ellipsoid(f'Muso delfino{i}', (0.08, 0.05, 0.045), stone, p, (0.16, 0, 0.06), rot=(0, d(-10), 0), segs=10)
+        tube(f'Coda delfino{i}', 0.05, 0.02, 0.2, stone, p, (-0.12, 0, 0.12), rot=(0, d(-35), 0), down=False)
+        ellipsoid(f'Pinna delfino{i}', (0.08, 0.012, 0.05), stone, p, (-0.26, 0, 0.3), rot=(0, d(20), 0), segs=8)
+        arc(f'Getto delfino{i}', (ca * 1.8, sa * 1.8, 0.82), (ca * 1.42, sa * 1.42, 0.57), 0.22, 0.022,
+            P('Getto delfino', '#d8f4ff', rough=0.05))
+        torus(f'Schiuma delfino{i}', 0.08, 0.025, foam, R(), (ca * 1.42, sa * 1.42, 0.57), sc=(1, 1, 0.4))
 
 
 def m_torch(v):

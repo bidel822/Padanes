@@ -4,7 +4,7 @@
 Chiavi = tipi nemico di js/data.js (cane, piccione, ...). Fotogrammi in art/sprites_tmp/<chiave>/,
 poi tools/pack_sprites.py. Misure in metri (1 m = 35 unità di gioco). Guardano verso +X.
 """
-import bpy, json, math, os, sys
+import bmesh, bpy, json, math, os, sys
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -33,22 +33,309 @@ def legs4(body, fur, pos, length, r=0.045, foot=None):
 
 
 # ------------------------------------------------------------------ modelli
+# ------------------------------------------------------------------ cane su misura (sagome della tavola cane)
+CK, CX0, CG = 0.0017, 270.0, 770.0     # corpo: m per pixel, colonna del centro, riga del suolo (riquadro 3)
+ZB = 0.42                              # perno Corpo
+KH, JX, JY = 0.00115, 600.0, 215.0       # testa: m per pixel, giuntura col collo nel profilo
+BELLY = [(30, 470), (45, 500), (60, 520), (100, 585), (160, 605), (230, 600), (300, 575), (360, 570), (420, 560), (470, 540), (500, 500)]
+CMAP = {}      # nome mesh -> (perno di riferimento, funzione(punto, normale) -> (px, py))
+GAMBE = {}     # nome gamba -> (polilinea a riposo nel riferimento Radice, ruolo sagoma, lato)
+
+
+def _maschera(S):
+    import numpy as np
+    rows = S['rows']; y0 = rows[0][0]
+    m = np.zeros((rows[-1][0] - y0 + 1, 1024), bool)
+    for y, runs in rows:
+        for a, b in runs:
+            m[y - y0, a:b + 1] = True
+    return m, y0
+
+
+def _colonne(S, x0, x1, step, gap=3, outer=False):
+    """Per colonna: prima riga piena e fine del tratto continuo (o ultima riga piena)."""
+    import numpy as np
+    m, y0 = _maschera(S)
+    H = m.shape[0]
+    X, T, B = [], [], []
+    for x in range(x0, x1 + 1, step):
+        idx = np.where(m[:, x])[0]
+        if not len(idx):
+            continue
+        t = int(idx[0])
+        if outer:
+            b = int(idx[-1])
+        else:
+            b = t
+            while b + 1 < H and m[b + 1:min(H, b + 1 + gap), x].any():
+                b += 1
+        X.append(x); T.append(t + y0); B.append(b + y0)
+    return np.array(X, float), np.array(T, float), np.array(B, float)
+
+
+def _run_lato(runs, mid, lato):
+    """Il tratto della riga dal lato voluto del riquadro (lato -1 = sinistra, +1 = destra)."""
+    best = None
+    for a, b in runs:
+        a2, b2 = (a, min(b, mid)) if lato < 0 else (max(a, mid), b)
+        if b2 - a2 < 3:
+            continue
+        if best is None or (b2 - a2) > (best[1] - best[0]):
+            best = (a2, b2)
+    return best
+
+
+def loftx(name, secs, mat, parent, n=24):
+    """Anelli lungo X: secs = [(x, ry, rz, zc), ...], chiusi."""
+    bm = bmesh.new()
+    rings = []
+    for x, ry, rz, zc in secs:
+        rings.append([bm.verts.new((x, max(ry, 0.003) * math.cos(2 * math.pi * i / n), zc + max(rz, 0.003) * math.sin(2 * math.pi * i / n))) for i in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return U.finish(name, bm, mat, parent, (0, 0, 0), (0, 0, 0))
+
+
+def _chiudi(secs, dx):
+    """Estremi arrotondati: due anelli piu' piccoli oltre il primo e l'ultimo."""
+    a, b = secs[0], secs[-1]
+    s = 1 if b[0] > a[0] else -1
+    pre = [(a[0] - s * dx * f, a[1] * k, a[2] * k, a[3]) for f, k in ((1.0, 0.55), (0.5, 0.85))]
+    post = [(b[0] + s * dx * f, b[1] * k, b[2] * k, b[3]) for f, k in ((0.5, 0.85), (1.0, 0.55))]
+    return pre + secs + post
+
+
 def m_cane():
-    fur = cloth('Pelo cane', 'polyhaven_knitted_fleece', 0.2, (1.5, 1.05, 0.7))
-    b = pivot('Corpo', U.PIV['Radice'], (0, 0, 0.42))
-    ellipsoid('Corpo', (0.33, 0.13, 0.14), fur, b)
-    legs4(b, fur, [(0.2, 0.08), (0.2, -0.08), (-0.2, 0.08), (-0.2, -0.08)], 0.36, foot=P('Unghie', '#2a2020'))
-    h = pivot('Testa', b, (0.33, 0, 0.13))
-    ellipsoid('Testa', (0.12, 0.1, 0.1), fur, h)
-    ellipsoid('Muso', (0.09, 0.06, 0.055), fur, h, (0.11, 0, -0.03))
-    ellipsoid('Naso', (0.02, 0.025, 0.02), P('Nero', '#111111', rough=0.3), h, (0.2, 0, -0.01))
-    for sy in (0.06, -0.06):
-        ellipsoid(f'Orecchio{sy}', (0.03, 0.02, 0.07), fur, h, (-0.03, sy, 0.1), rot=(0, d(-20), 0))
-    rbox('Denti', (0.02, 0.07, 0.015), P('Denti', '#e8e0c0'), h, (0.16, 0, -0.07), bevel=0.004)
-    eyes(h, 0.08, 0.045, 0.03)
-    t = pivot('Coda', b, (-0.32, 0, 0.06))
-    tube('Coda', 0.03, 0.015, 0.28, fur, t, rot=(0, d(-130), 0))
-    ellipsoid('Piaga', (0.08, 0.06, 0.05), P('Marcio', '#3a5a1e', rough=0.8), b, (-0.05, -0.1, 0.06))
+    import numpy as np
+    sag = U.sagome('cane')
+    mat = P('Pelo cane', '#6a5a40')
+    root = U.PIV['Radice']
+    b = pivot('Corpo', root, (0, 0, ZB))
+    # ---- corpo: sagoma del fianco, pancia tagliata sopra le zampe
+    X, T, B = _colonne(sag['corpo_s'], 42, 496, 6)
+    T = U._liscia(T, 5); B = U._liscia(B, 5)
+    bx, by = zip(*BELLY)
+    B = np.minimum(B, np.interp(X, bx, by))
+    T = T + 3; B = B - 2
+    h = (B - T) * CK
+    secs = [(float((CX0 - x) * CK), float(np.clip(0.36 * hh, 0.045, 0.1)), float(hh / 2), float((CG - (t + bb) / 2) * CK - ZB))
+            for x, t, bb, hh in zip(X, T, B, h)]
+    loftx('Tronco', _chiudi(secs, 0.03), mat, b, n=28)
+    sx, st, sb = X.copy(), T.copy(), B.copy()
+    zc_arr = np.array([s[3] for s in secs]); rz_arr = np.array([s[2] for s in secs]); ry_arr = np.array([s[1] for s in secs])
+    D = sag['corpo_d']['box']; S3 = sag['corpo_s']['box']
+    fx = (D[2] - D[0]) / (S3[2] - S3[0]); fy = (D[3] - D[1]) / (S3[3] - S3[1])
+
+    def m_corpo(p, n):
+        px = float(np.clip(CX0 - p.x / CK, sx[0], sx[-1]))
+        zc, rz, ry = (float(np.interp(px, sx, a)) for a in (zc_arr, rz_arr, ry_arr))
+        t, bb = float(np.interp(px, sx, st)), float(np.interp(px, sx, sb))
+        th = abs(math.atan2(abs(p.y) / ry, (p.z - zc) / rz))
+        py = t + th / math.pi * (bb - t)
+        if n.y >= 0:
+            return px, py
+        return D[0] + (px - S3[0]) * fx, D[1] + (py - S3[1]) * fy
+    CMAP['Tronco'] = ('Corpo', None, m_corpo)    # ruota del lato per faccia: vedi texture_cane
+    # ---- testa: profilo lungo X, larghezza dalla vista di fronte
+    h = pivot('Testa', b, ((CX0 - 92) * CK, 0, (CG - 432) * CK - ZB))
+    fF = sag['head_f']; fP = sag['head_p']; fB = sag['head_b']
+    skull = 97.0
+    Xp, Tp, Bp = _colonne(fP, 356, 650, 6, outer=True)
+    Tp = np.maximum(U._liscia(Tp, 5), skull); Bp = np.minimum(U._liscia(Bp, 7), 300.0)
+    yF = np.array([q[0] for q in fF['rows']], float)
+    wF = np.array([q[1][-1][1] - q[1][0][0] for q in fF['rows']], float)
+    cF = float(np.mean([(q[1][0][0] + q[1][-1][1]) / 2 for q in fF['rows'] if q[0] > 110]))
+    cB = float(np.mean([(q[1][0][0] + q[1][-1][1]) / 2 for q in fB['rows'] if q[0] > 110]))
+    fy0, fyh, py0, pyh = fF['rows'][0][0], fF['rows'][-1][0] - fF['rows'][0][0], fP['rows'][0][0], fP['rows'][-1][0] - fP['rows'][0][0]
+    by0, byh = fB['rows'][0][0], fB['rows'][-1][0] - fB['rows'][0][0]
+    rowF = lambda r: fy0 + (r - py0) * fyh / pyh  # noqa: E731
+    rowB = lambda r: by0 + (r - py0) * byh / pyh  # noqa: E731
+    hs = []
+    for x, t, bb in zip(Xp, Tp, Bp):
+        rz = (bb - t) / 2 * KH
+        tt = (x - Xp[0]) / (Xp[-1] - Xp[0])
+        ry = min(float(np.interp(rowF((t + bb) / 2), yF, wF)) / 2 * KH * 0.85, rz * (0.85 + 0.45 * tt))
+        hs.append((float((JX - x) * KH), ry, rz, float((JY - (t + bb) / 2) * KH)))
+    loftx('Cranio', _chiudi(hs, 0.012), mat, h, n=26)
+
+    def m_testa(p, n):
+        r = JY - p.z / KH
+        if n.x > 0.55:
+            return cF + p.y / KH, rowF(r)
+        if n.x < -0.6:
+            return cB - p.y / KH, rowB(r)
+        return JX - p.x / KH, r
+    CMAP['Cranio'] = ('Testa', m_testa, None)
+    # ---- orecchie dalla vista di fronte (sopra il cranio), inclinate come nel profilo
+    for s, sg in (('S', 1), ('D', -1)):
+        ring = []
+        # bordo interno dell'orecchio dove si vede staccato, poi prolungato lungo il cranio fino alla base
+        sep = [(y, (runs[-1][0] if sg > 0 else runs[0][1])) for y, runs in fF['rows'] if len(runs) >= 2 and y > 55]
+        fit = np.polyfit([q[0] for q in sep], [q[1] for q in sep], 1) if len(sep) >= 4 else None
+        for y, runs in fF['rows']:
+            if y > 128:
+                break
+            u = list(runs[-1] if sg > 0 else runs[0])
+            if len(runs) < 2 and fit is not None:      # sotto la separazione: esterno della sagoma, interno prolungato
+                inner = float(np.polyval(fit, y))
+                u = [inner, runs[-1][1]] if sg > 0 else [runs[0][0], inner]
+                if sg > 0:
+                    u[0] = max(u[0], cF + 18)
+                else:
+                    u[1] = min(u[1], cF - 18)
+            c = (u[0] + u[1]) / 2
+            if (c - cF) * sg < 25 or u[1] - u[0] < 2:
+                continue
+            pr = [q for yy, q in fP['rows'] if yy == int(round(py0 + (y - fy0) * pyh / fyh))]
+            pc = float(np.mean([(a + bq) / 2 for a, bq in pr[0]])) if pr else 520.0
+            w = (u[1] - u[0]) / 2 * KH
+            ring.append((float((JY - (py0 + (y - fy0) * pyh / fyh)) * KH), w * 0.6, w * 1.1, float((JX - pc) * KH), float((c - cF) * KH)))
+        if len(ring) >= 3:
+            arr = np.array(ring)
+            for j in (1, 2, 3, 4):
+                arr[:, j] = U._liscia(U._liscia(arr[:, j], 5), 5)
+            tap = np.clip(np.linspace(0.15, 1.6, len(arr)), 0, 1) ** 0.7   # punta a cono (prima riga = punta)
+            arr[:, 1] *= tap; arr[:, 2] *= tap
+            ring = [tuple(float(v) for v in r) for r in arr[::2]]
+            U.loft2(f'Orecchio{s}', list(reversed(ring)), mat, h, n=12)
+
+    def m_orecchio(p, n):
+        r = JY - p.z / KH
+        if n.x >= 0:
+            return cF + p.y / KH, rowF(r)
+        return cB - p.y / KH, rowB(r)
+    CMAP['OrecchioS'] = CMAP['OrecchioD'] = ('Testa', m_orecchio, None)
+    # ---- zampe: catene di perni, segmenti inclinati, punte dei piedi a terra
+    bpy.context.view_layer.update()
+    for s, sg in (('S', 1), ('D', -1)):
+        for kind, x, z, segs, role in (
+                ('A', (CX0 - 172) * CK, 0.44, [('Omero', 'SpallaA', 0.21, 0.046, 0.04, 14), ('Avambraccio', 'GomitoA', 0.18, 0.036, 0.03, 0), ('Metacarpo', 'PolsoA', 0.05, 0.028, 0.027, -12)], 'zampe_a'),
+                ('P', (CX0 - 418) * CK, 0.46, [('Femore', 'AncaP', 0.2, 0.052, 0.042, -25), ('Tibia', 'GinocchioP', 0.2, 0.038, 0.028, 38), ('Metatarso', 'GarrettoP', 0.115, 0.027, 0.025, -6)], 'zampe_p')):
+            par, loc = b, (x, 0.062 * sg, z - ZB)
+            pts = []
+            for j, (mesh, piv, L, r1, r2, a) in enumerate(segs):
+                pv = pivot(f'{piv}{s}', par, loc)
+                if j:      # raccordo all'articolazione: segue il segmento sotto
+                    U.ellipsoid(f'Giunto{kind}{j}{s}', (r1 * 1.05, r1 * 1.05, r1 * 1.15), mat, pv, segs=12)
+                U.tube(f'{mesh}{s}', r1, r2, L, mat, pv, rot=(0, d(a), 0))
+                loc = (-L * math.sin(d(a)), 0, -L * math.cos(d(a)))
+                par = pv
+            U.ellipsoid(f'Piede{kind}{s}', (0.045, 0.032, 0.024), mat, par, (loc[0] + 0.022, loc[1], loc[2] + 0.018), segs=14)
+            bpy.context.view_layer.update()
+            GAMBE[f'{kind}{s}'] = (role, sg)
+    # ---- coda pendente all'indietro
+    t = pivot('Coda', b, ((CX0 - 488) * CK, 0, (CG - 452) * CK - ZB))
+    U.tube('CodaPelo', 0.034, 0.012, 0.32, mat, t, rot=(0, d(32), 0))
+
+
+def _uv_cane(o, Mx, fn, side=None):
+    import atlas
+    Nx = Mx.to_3x3().inverted().transposed()
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    uvl = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = (Nx @ f.normal).normalized()
+        f.material_index = 0
+        uv = [fn(Mx @ l.vert.co, n, f) for l in f.loops]
+        for l, (px, py) in zip(f.loops, uv):
+            l[uvl].uv = (px / atlas.PX, 1.0 - py / atlas.PX)
+    bm.to_mesh(o.data); bm.free()
+
+
+def texture_cane():
+    import numpy as np
+    import atlas
+    mat = atlas.material('cane')
+    sag = U.sagome('cane')
+    root = U.PIV['Radice']
+    meshes = {o.name.split('.')[0]: o for o in U.COLL.objects if o.type == 'MESH'}
+    for nm, (ref, fh, fc) in CMAP.items():
+        o = meshes.get(nm)
+        if not o:
+            continue
+        R0 = U.PIV[ref] if ref in U.PIV else root
+        Mx = R0.matrix_world.inverted() @ o.matrix_world
+        if fc:      # corpo: lato scelto per faccia (dal centro della faccia), niente facce stirate tra le due tavole
+            def fn(p, n, f, Mx=Mx, fc=fc):
+                c = Mx @ f.calc_center_median()
+                return fc(p, Vector((0, 1 if c.y >= 0 else -1, 0)))
+        else:
+            fn = lambda p, n, f, fh=fh: fh(p, n)  # noqa: E731
+        _uv_cane(o, Mx, fn)
+        o.data.materials.clear(); o.data.materials.append(mat)
+    # zampe: altezza (a riposo) -> riga della sagoma, giro attorno alla zampa -> larghezza del tratto
+    for leg, (role, sg) in GAMBE.items():
+        kind, s = leg[0], leg[1]
+        S = sag[role]; bx = S['box']; mid = (bx[0] + bx[2]) / 2
+        rows = {y: r for y, r in S['rows']}
+        ys = sorted(rows)
+        lato = sg if kind == 'A' else -sg          # anteriori viste di fronte, posteriori da dietro
+        names = (['Omero', 'Avambraccio', 'Metacarpo', 'PiedeA'] if kind == 'A' else ['Femore', 'Tibia', 'Metatarso', 'PiedeP'])
+        objs = [meshes[f'{nm}{s}'] for nm in names + [f'Giunto{kind}1', f'Giunto{kind}2'] if f'{nm}{s}' in meshes]
+        piv = [U.PIV[f'{p}{s}'] for p in (('SpallaA', 'GomitoA', 'PolsoA') if kind == 'A' else ('AncaP', 'GinocchioP', 'GarrettoP'))]
+        axis = [root.matrix_world.inverted() @ pv.matrix_world.translation for pv in piv]
+        axis.append(Vector((axis[-1].x + 0.02, axis[-1].y, 0.0)))
+        az = [a.z for a in axis][::-1]
+        ax_x = [a.x for a in axis][::-1]; ax_y = [a.y for a in axis][::-1]
+        ztop = axis[0].z + 0.04
+        fwd = 1.0 if kind == 'A' else -1.0
+        tab = {}
+        for y in ys:
+            u = _run_lato(rows[y], mid, -1 if lato < 0 else 1)
+            if u:
+                tab[y] = u
+        ty = np.array(sorted(tab), float)
+        ta = np.array([tab[y][0] for y in sorted(tab)], float); tb = np.array([tab[y][1] for y in sorted(tab)], float)
+
+        def fl(p, n, f, ztop=ztop, az=az, ax_x=ax_x, ax_y=ax_y, fwd=fwd, ty=ty, ta=ta, tb=tb):
+            cz = max(0.0, min(ztop, p.z))
+            cx, cy = float(np.interp(cz, az, ax_x)), float(np.interp(cz, az, ax_y))
+            ph = math.atan2((p.y - cy) * fwd, (p.x - cx) * fwd)
+            row = ty[0] + (1 - cz / ztop) * (ty[-1] - ty[0])
+            a, bq = float(np.interp(row, ty, ta)), float(np.interp(row, ty, tb))
+            return (a + bq) / 2 + ph / math.pi * (bq - a) / 2 * 0.92, row
+        for o in objs:
+            Mx = root.matrix_world.inverted() @ o.matrix_world
+            Nx = Mx.to_3x3().inverted().transposed()
+            bm = bmesh.new(); bm.from_mesh(o.data)
+            uvl = bm.loops.layers.uv.verify()
+            for f in bm.faces:
+                f.material_index = 0
+                P_ = [Mx @ l.vert.co for l in f.loops]
+                uv = [fl(p, None, None) for p in P_]
+                xs = [u[0] for u in uv]
+                if max(xs) - min(xs) > 0.6 * (tb.max() - ta.min()) / 2:   # faccia sulla cucitura dietro: tutta da una parte
+                    cc = sum(P_, Vector()) / len(P_)
+                    cu = fl(cc, None, None)[0]
+                    mid_ = (min(xs) + max(xs)) / 2
+                    side = cu >= mid_
+                    uv = [(x if (x >= mid_) == side else (2 * mid_ - x), y) for x, y in uv]
+                for l, (px, py) in zip(f.loops, uv):
+                    l[uvl].uv = (px / atlas.PX, 1.0 - py / atlas.PX)
+            bm.to_mesh(o.data); bm.free()
+            o.data.materials.clear(); o.data.materials.append(mat)
+    # coda: lungo la coda -> righe, giro -> larghezza
+    o = meshes.get('CodaPelo')
+    if o:
+        S = sag['coda']
+        best = [(y, max(r, key=lambda u: u[1] - u[0])) for y, r in S['rows']]
+        ty = np.array([y for y, _ in best], float); ta = np.array([u[0] for _, u in best], float); tb = np.array([u[1] for _, u in best], float)
+        ta, tb = U._liscia(ta, 5), U._liscia(tb, 5)
+        a = d(32); dv = Vector((-math.sin(a), 0, -math.cos(a))); e = Vector((math.cos(a), 0, -math.sin(a)))
+        Mx = U.PIV['Coda'].matrix_world.inverted() @ o.matrix_world
+
+        def ft(p, n, f):
+            sl = max(0.0, min(0.32, p.dot(dv)))
+            q = p - dv * sl
+            ph = math.atan2(q.y, -q.dot(e))
+            row = ty[0] + sl / 0.32 * (ty[-1] - ty[0])
+            aa, bb = float(np.interp(row, ty, ta)), float(np.interp(row, ty, tb))
+            return (aa + bb) / 2 + ph / math.pi * (bb - aa) / 2 * 0.9, row
+        _uv_cane(o, Mx, ft)
+        o.data.materials.clear(); o.data.materials.append(mat)
 
 
 def m_piccione():
@@ -293,7 +580,7 @@ def m_cavallino_full():
 
 
 BUILDERS = {
-    'cane': (m_cane, 'walk4'), 'piccione': (m_piccione, 'fly'), 'ciclista': (m_ciclista, 'pedal'),
+    'cane': (m_cane, 'dog'), 'piccione': (m_piccione, 'fly'), 'ciclista': (m_ciclista, 'pedal'),
     'palloncino': (m_palloncino, 'float'), 'cavallino': (m_cavallino, 'bounce'), 'nutria': (m_nutria, 'walk4'),
     'zanzara': (m_zanzara, 'buzz'), 'carrello': (m_carrello, 'roll'), 'papera': (m_papera, 'waddle'),
     'forma': (m_forma, 'wheel'), 'moscone': (m_moscone, 'buzz'), 'mucca': (m_mucca, 'walk4'),
@@ -316,6 +603,9 @@ def pose(style, anim, i, n):
     w = anim == 'windup'
     root = U.PIV['Radice']
     root.location = (0, 0, 0)
+    if style == 'dog':
+        dog_pose(anim, i, n, ph, root)
+        return
     if style == 'walk4':
         for k, sg in ((0, 1), (1, -1), (2, -1), (3, 1)):
             R(f'Zampa{k}', y=d(28 * s * sg) if not w else d(-20 if k < 2 else 25))
@@ -350,6 +640,33 @@ def pose(style, anim, i, n):
             R(f'Anca{side}', y=d(-70 + 25 * math.sin(ph + (0 if k > 0 else math.pi))))
             R(f'Ginocchio{side}', y=d(80 - 25 * math.sin(ph + (0 if k > 0 else math.pi))))
             R(f'Spalla{side}', x=d(6 * k), y=d(-70)); R(f'Gomito{side}', y=d(-10))
+
+
+def dog_pose(anim, i, n, ph, root):
+    """Trotto: diagonali in coppia, zampa in volo piegata (gomito e carpo, ginocchio e garretto),
+    corpo che scende quando le zampe d'appoggio sono inclinate, testa e coda che seguono il passo."""
+    if anim == 'windup':
+        k = (i + 1) / n
+        root.location.z = -0.05 * k
+        R('Corpo', y=d(-7 * k)); R('Testa', y=d(14 * k)); R('Coda', y=d(-25 * k))
+        for s in 'SD':
+            R(f'SpallaA{s}', y=d(-12 * k)); R(f'GomitoA{s}', y=d(-10 * k)); R(f'PolsoA{s}', y=d(8 * k))
+            R(f'AncaP{s}', y=d(-22 * k)); R(f'GinocchioP{s}', y=d(30 * k)); R(f'GarrettoP{s}', y=d(-18 * k))
+        return
+    A_F, A_H, L = 26.0, 24.0, 0.44
+    for s, off in (('S', 0.0), ('D', math.pi)):
+        for kind, extra in (('A', 0.0), ('P', math.pi)):
+            f = ph + off + extra
+            sw = -math.sin(f)
+            lift = max(0.0, math.cos(f)) ** 2
+            if kind == 'A':
+                R(f'SpallaA{s}', y=d(A_F * sw - 6 * lift)); R(f'GomitoA{s}', y=d(-28 * lift)); R(f'PolsoA{s}', y=d(75 * lift))
+            else:
+                R(f'AncaP{s}', y=d(A_H * sw - 8 * lift)); R(f'GinocchioP{s}', y=d(30 * lift)); R(f'GarrettoP{s}', y=d(-38 * lift))
+    root.location.z = -L * (1 - math.cos(d(A_F * math.sin(ph)))) + 0.006 * math.cos(2 * ph)
+    R('Corpo', x=d(2.5 * math.sin(ph)), y=d(1.5 * math.sin(2 * ph)))
+    R('Testa', y=d(4 + 4 * math.sin(2 * ph + 0.6)), z=d(4 * math.sin(ph)))
+    R('Coda', y=d(-6 * math.cos(2 * ph)), z=d(20 * math.sin(ph)))
 
 
 # ------------------------------------------------------------------ tavole texture (art/texture_zombi)
@@ -424,6 +741,9 @@ def texture(key):
     bpy.context.view_layer.update()
     if key == 'ciclista':
         atlas.apply('ciclista', U.COLL)
+        return
+    if key == 'cane':
+        texture_cane()
         return
     if key not in TEX:
         return

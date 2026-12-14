@@ -50,10 +50,13 @@ nav .brand{font-family:"Mountains of Christmas",serif;font-size:26px;color:var(-
 nav .links{display:flex;gap:6px;flex-wrap:wrap}
 nav .links a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 14px;border-radius:999px}
 nav .links a[aria-current=page]{background:rgba(255,255,255,.12)}
-.snd{display:flex;gap:6px}
-.snd button{min-height:40px;padding:6px 14px 6px 10px;font-size:14px;display:flex;align-items:center;gap:6px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
-.snd button[aria-pressed=true]{background:var(--gold);color:#3a2400;box-shadow:none}
-.snd svg{width:20px;height:20px}
+.snd{display:flex;gap:2px}
+.snd button{width:44px;min-height:44px;padding:0;display:grid;place-items:center;background:none;box-shadow:none;color:var(--gold);border-radius:50%}
+.snd button:hover{transform:scale(1.12);background:rgba(255,255,255,.08)}
+.snd button[aria-pressed=false]{color:var(--mute);opacity:.6}
+.snd svg{width:26px;height:26px;filter:drop-shadow(0 0 6px rgba(244,197,66,.45))}
+.snd button[aria-pressed=false] svg{filter:none}
+@media(max-width:600px){header nav .right{display:contents}nav .brand{flex:1}nav .snd{order:1}nav .links{order:2;width:100%;justify-content:center}}
 .snd button[aria-pressed=false] .on,.snd button[aria-pressed=true] .off{display:none}
 nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
@@ -200,8 +203,8 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
         <a href="#gestione" data-r="gestione">Gestione</a>
       </div>
       <div class="snd">
-        <button id="bMusic" aria-pressed="true" title="Musica di sottofondo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 4v10.6A3.5 3.5 0 1 0 11 18V8h7v6.6A3.5 3.5 0 1 0 20 18V4z"/></svg>Musica</button>
-        <button id="bSfx" aria-pressed="true" title="Effetti sonori"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none"/><path class="off" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2"/></svg>Suoni</button>
+        <button id="bMusic" aria-pressed="true" aria-label="Musica di sottofondo" title="Musica di sottofondo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 4v10.6A3.5 3.5 0 1 0 11 18V8h7v6.6A3.5 3.5 0 1 0 20 18V4z"/><path class="off" d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <button id="bSfx" aria-pressed="true" aria-label="Effetti sonori" title="Effetti sonori"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none"/><path class="off" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2"/></svg></button>
       </div>
       </div>
     </nav>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Santa di Natale</title>
-<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Gli abbinamenti si rivelano toccando i pacchi regalo uno alla volta, che si aprono con esplosioni di coriandoli, neve e scintille. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Con musica natalizia di sottofondo ed effetti sonori di campanelle. Simile a un estrattore di nomi o a un generatore di scambio regali.">
+<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Si parte toccando un grande pacco per iniziare l'estrazione, poi i pacchi compaiono uno alla volta e si aprono toccandoli, che si aprono con esplosioni di coriandoli, neve e scintille. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Con musica natalizia di sottofondo ed effetti sonori di campanelle. Simile a un estrattore di nomi o a un generatore di scambio regali.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -110,6 +110,17 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .who .to{font-family:"Mountains of Christmas",serif;font-size:32px;color:var(--gold);line-height:1.1;overflow-wrap:anywhere}
 .spark{position:absolute;left:50%;top:70px;width:9px;height:9px;pointer-events:none;border-radius:2px;animation:burst 1s ease-out forwards}
 @keyframes burst{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.start{display:grid;place-items:center;padding:20px 0 80px}
+.startgift{display:flex;flex-direction:column;align-items:center;gap:14px;background:none;box-shadow:none;color:var(--ink);padding:20px 24px;border-radius:32px}
+.startgift:hover{transform:none}
+.startgift .gift{width:min(260px,62vw);height:auto;margin:0;filter:drop-shadow(0 0 34px rgba(244,197,66,.5));animation:bob 2.2s ease-in-out infinite;transition:transform .25s}
+.startgift:hover .gift{transform:scale(1.06) rotate(-3deg)}
+.startgift .go{font-family:"Mountains of Christmas",serif;font-size:clamp(30px,6vw,46px);line-height:1.1;background:var(--red);color:#fff;padding:8px 30px;border-radius:999px;box-shadow:0 5px 0 var(--red2),0 0 0 4px var(--gold);animation:hint 1.6s ease-in-out infinite}
+.startgift.open .gift{animation:poof .7s .35s ease-in forwards}
+.startgift.open .gift .lid{animation:lidup .7s cubic-bezier(.3,1.4,.5,1) forwards}
+.startgift.open .go{transition:opacity .3s;opacity:0}
+@keyframes lidup{to{transform:translate(30px,-130px) rotate(35deg);opacity:0}}
+@keyframes poof{to{transform:scale(1.5);opacity:0}}
 .empty{text-align:center;padding:50px 18px 80px;color:var(--mute)}
 .empty svg{width:140px;margin-bottom:10px}
 .counter{font-weight:800;color:var(--gold)}
@@ -280,31 +291,56 @@ const giftSVG=(c1,c2)=>`<svg class="gift" viewBox="0 0 110 110" aria-hidden="tru
   <path d="M55 32 C40 10 22 18 34 30 Z M55 32 C70 10 88 18 76 30 Z" fill="${c2}"/></g></svg>`;
 const GIFTS=[['#c8102e','#f4c542'],['#1f7a4c','#f4c542'],['#3fb8ff','#ffffff'],['#f4c542','#c8102e'],['#7b2cbf','#f4c542'],['#e85d04','#ffffff']];
 let timers=[];
-const stopReveal=()=>{timers.forEach(clearTimeout);timers=[]};
-const opened={kids:new Set(),adults:new Set()},drawnAt={};
+const stopReveal=()=>{timers.forEach(clearTimeout);timers=[];for(const k in dealing)dealing[k]=false};
+const opened={kids:new Set(),adults:new Set()},drawnAt={},started={},dealing={},dealtN={};
 function renderSection(k){
-  const d=S[k],kids=k==='kids';
+  const d=S[k],kids=k==='kids',title=kids?'Sorteggio dei bambini':'Sorteggio degli adulti';
   app.className='wrap '+(kids?'kidsmode':'adultsmode');
   if(!d.pairs){
-    app.innerHTML=`<div class="shead"><div><h2>${kids?'Sorteggio dei bambini':'Sorteggio degli adulti'}</h2></div></div>
+    app.innerHTML=`<div class="shead"><div><h2>${title}</h2></div></div>
     <div class="empty">${giftSVG('#c8102e','#f4c542')}<h3>I folletti sono ancora al lavoro</h3><p>Il sorteggio non è ancora stato fatto. Torna qui appena l'organizzatore avrà mescolato i nomi.</p>${d.names.length?`<p>${d.names.length} partecipanti in lista.</p>`:''}</div>`;
     return;
   }
-  if(drawnAt[k]!==d.at){opened[k]=new Set();drawnAt[k]=d.at}
-  app.innerHTML=`<div class="shead"><div><h2>${kids?'Sorteggio dei bambini':'Sorteggio degli adulti'}</h2><p>${d.pairs.length} pacchi sotto l'albero · <span class="counter" id="cnt">${opened[k].size}</span> aperti. Tocca il tuo pacco per aprirlo!</p></div>
-    <div class="ctl"><button class="gold" id="all">Apri tutti</button><button class="ghost" id="shut">Richiudi tutti</button></div></div>
-    <div class="stage" id="stage">${d.pairs.map((p,i)=>pairHTML(p,i,opened[k].has(i))).join('')}</div>`;
+  if(drawnAt[k]!==d.at){opened[k]=new Set();started[k]=false;drawnAt[k]=d.at}
+  if(!started[k]){
+    app.innerHTML=`<div class="shead"><div><h2>${title}</h2><p>${d.pairs.length} pacchi aspettano sotto l'albero.</p></div></div>
+    <div class="start"><button class="startgift" id="start">${giftSVG('#c8102e','#f4c542')}<span class="go">Inizia l'estrazione</span></button></div>`;
+    const btn=document.getElementById('start');
+    btn.onclick=()=>{
+      if(btn.classList.contains('open'))return;
+      btn.classList.add('open');sfxOpen(1);
+      const r=btn.querySelector('.gift').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,1.3);
+      timers.push(setTimeout(()=>{started[k]=true;dealing[k]=true;dealtN[k]=0;render();deal(k)},reduce?100:1000));
+    };
+    return;
+  }
+  const n=dealing[k]?(dealtN[k]||0):d.pairs.length;
+  app.innerHTML=`<div class="shead"><div><h2>${title}</h2><p><span id="dealt">${n}</span> di ${d.pairs.length} pacchi sotto l'albero · <span class="counter" id="cnt">${opened[k].size}</span> aperti. Tocca il tuo pacco per aprirlo!</p></div>
+    <div class="ctl"><button class="gold" id="all" ${dealing[k]?'disabled':''}>Apri tutti</button><button class="ghost" id="shut">Ricomincia</button></div></div>
+    <div class="stage" id="stage">${d.pairs.slice(0,n).map((p,i)=>pairHTML(p,i,opened[k].has(i),true)).join('')}</div>`;
   const stage=document.getElementById('stage');
   stage.onclick=e=>{const b=e.target.closest('.pair');if(b&&!b.classList.contains('open')&&!b.classList.contains('shake'))openGift(k,b,1)};
   document.getElementById('all').onclick=()=>{
     stopReveal();
     [...stage.querySelectorAll('.pair:not(.open):not(.shake)')].forEach((b,n)=>timers.push(setTimeout(()=>openGift(k,b,.45),n*450)));
   };
-  document.getElementById('shut').onclick=()=>{stopReveal();opened[k]=new Set();render()};
+  document.getElementById('shut').onclick=()=>{stopReveal();opened[k]=new Set();started[k]=false;render()};
 }
-function pairHTML(p,i,isOpen){
+function deal(k){
+  const d=S[k],gap=reduce?120:750;
+  d.pairs.forEach((p,i)=>timers.push(setTimeout(()=>{
+    const stage=document.getElementById('stage');if(!stage||!dealing[k])return;
+    stage.insertAdjacentHTML('beforeend',pairHTML(p,i,false,false));
+    const el=stage.lastElementChild;el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'});
+    sfxDeal(i);
+    const r=el.getBoundingClientRect();puff(r.left+r.width/2,r.top+40);
+    dealtN[k]=i+1;document.getElementById('dealt').textContent=i+1;
+    if(i===d.pairs.length-1){dealing[k]=false;const a=document.getElementById('all');if(a)a.disabled=false}
+  },300+i*gap)));
+}
+function pairHTML(p,i,isOpen,stagger){
   const [c1,c2]=GIFTS[i%GIFTS.length];
-  return `<button class="pair${isOpen?' open was':''}" data-i="${i}" style="animation-delay:${Math.min(i,20)*.12}s" aria-label="${isOpen?esc(p.from)+' fa il regalo a '+esc(p.to):'Apri il pacco di '+esc(p.from)}">${giftSVG(c1,c2)}<span class="face"><span class="label"><span class="lfrom">Il pacco di</span><b>${esc(p.from)}</b><span class="hint">Tocca per aprire</span></span><span class="who"><span class="from">${esc(p.from)}</span><span class="arrow">fa il regalo a</span><span class="to">${esc(p.to)}</span></span></span></button>`;
+  return `<button class="pair${isOpen?' open was':''}" data-i="${i}" style="animation-delay:${stagger?Math.min(i,20)*.08:0}s" aria-label="${isOpen?esc(p.from)+' fa il regalo a '+esc(p.to):'Apri il pacco di '+esc(p.from)}">${giftSVG(c1,c2)}<span class="face"><span class="label"><span class="lfrom">Il pacco di</span><b>${esc(p.from)}</b><span class="hint">Tocca per aprire</span></span><span class="who"><span class="from">${esc(p.from)}</span><span class="arrow">fa il regalo a</span><span class="to">${esc(p.to)}</span></span></span></button>`;
 }
 function openGift(k,b,power){
   const i=+b.dataset.i,p=S[k].pairs?.[i];if(!p)return;
@@ -348,6 +384,12 @@ function burst(x,y,power=1){
   for(let i=0;i<110*power;i++){const a=-Math.PI/2+(Math.random()-.5)*2.4,v=6+Math.random()*10;parts.push(conf(x,y,Math.cos(a)*v,Math.sin(a)*v))}
   for(let i=0;i<70*power;i++){const a=Math.random()*6.28,v=1+Math.random()*5;parts.push(flake(x,y,Math.cos(a)*v,Math.sin(a)*v-2.5))}
   for(let i=0;i<40*power;i++)parts.push(flake(x+(Math.random()-.5)*360,y-120-Math.random()*200,0,Math.random()));
+  if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}
+}
+function puff(x,y){
+  if(reduce)return;
+  for(let i=0;i<18;i++){const a=Math.random()*6.28,v=1+Math.random()*3;parts.push(flake(x+(Math.random()-.5)*80,y,Math.cos(a)*v,Math.sin(a)*v-1.5))}
+  for(let i=0;i<14;i++){const a=-Math.PI/2+(Math.random()-.5)*2,v=3+Math.random()*4;parts.push(conf(x,y,Math.cos(a)*v,Math.sin(a)*v))}
   if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}
 }
 function finale(){
@@ -532,6 +574,11 @@ function sfxOpen(power=1){
   ['C6','E6','G6','C7','E7'].forEach((n,i)=>bell(hz(n),t+.06+i*.07,1.8,.28*(power<1?.7:1),sfxG));
   for(let i=0;i<7;i++)bell(1800+Math.random()*2600,t+.45+Math.random()*.9,.7,.06,sfxG);
   tone('sine',120,55,t+.74,.22,.55,sfxG);tone('triangle',240,90,t+.74,.08,.15,sfxG);
+}
+function sfxDeal(i){
+  if(!canSfx())return;const t=ac.currentTime,sc=['C6','D6','E6','G6','A6','C7','A6','G6','E6','D6'];
+  tone('sine',900,300,t,.18,.18,sfxG);bell(hz(sc[i%sc.length]),t+.05,1.2,.3,sfxG);jingle(t+.05,.25,sfxG);
+  tone('sine',140,70,t+.35,.15,.3,sfxG);
 }
 function sfxFinale(){
   if(!canSfx())return;const t=ac.currentTime;

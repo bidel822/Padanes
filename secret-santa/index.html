@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Santa di Natale</title>
-<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Gli abbinamenti si rivelano uno alla volta aprendo pacchi regalo sotto la neve, tra scintille e luci. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Simile a un estrattore di nomi o a un generatore di scambio regali.">
+<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Gli abbinamenti si rivelano toccando i pacchi regalo uno alla volta, che si aprono con esplosioni di coriandoli, neve e scintille. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Simile a un estrattore di nomi o a un generatore di scambio regali.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,8 @@ button.sm{min-height:36px;padding:6px 14px;font-size:14px}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 input,select{min-height:44px;font-size:16px;border-radius:12px;border:2px solid var(--line);background:#0a2219;color:var(--ink);padding:8px 12px;width:100%}
 label{font-weight:600;font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
-#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+#snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#fx{z-index:6}
 main,header,footer{position:relative;z-index:1}
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
 
@@ -71,16 +72,27 @@ nav .links a[aria-current=page]{background:rgba(255,255,255,.12)}
 .shead p{color:var(--mute);margin:8px 0 0}
 .ctl{display:flex;gap:10px;flex-wrap:wrap}
 .stage{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:20px 0 60px}
-.pair{position:relative;background:var(--card);border-radius:20px;padding:18px 16px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);border:2px solid var(--line);animation:drop .7s cubic-bezier(.2,1.4,.4,1) both}
-.kidsmode .pair{border-color:var(--red);background:linear-gradient(180deg,#1a4634,#123a2a)}
-.adultsmode .pair{border-color:#7a6320}
+.stage .pair{position:relative;display:block;width:100%;min-height:250px;font:inherit;color:var(--ink);cursor:pointer;background:var(--card);border-radius:20px;padding:18px 16px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);border:2px solid var(--line);animation:drop .7s cubic-bezier(.2,1.4,.4,1) both;transition:transform .2s,box-shadow .2s}
+.stage .pair:hover:not(.open){transform:translateY(-6px) rotate(-1deg);box-shadow:0 16px 36px rgba(0,0,0,.45),0 0 0 3px var(--gold)}
+.stage .pair.open{cursor:default}
+.kidsmode .stage .pair{border-color:var(--red);background:linear-gradient(180deg,#1a4634,#123a2a)}
+.adultsmode .stage .pair{border-color:#7a6320}
 @keyframes drop{from{opacity:0;transform:translateY(-60px) scale(.7) rotate(-6deg)}}
 .gift{width:110px;height:110px;margin:0 auto 6px;display:block;overflow:visible}
+.pair:not(.open):not(.shake) .gift{animation:bob 2.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
 .gift .lid{transform-box:fill-box;transform-origin:50% 100%}
-.pair.shake .gift{animation:shake .5s ease-in-out 2}
+.pair.shake .gift{animation:shake .25s ease-in-out 4}
 .pair.open .gift .lid{animation:lid .8s cubic-bezier(.3,1.6,.5,1) forwards}
-@keyframes shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@keyframes shake{25%{transform:rotate(-10deg) scale(1.05)}75%{transform:rotate(10deg) scale(1.05)}}
 @keyframes lid{to{transform:translate(28px,-46px) rotate(38deg);opacity:0}}
+.face{display:grid}
+.face>*{grid-area:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.label b{font-size:24px;font-weight:800}
+.lfrom{font-size:14px;color:var(--mute);font-weight:600}
+.hint{margin-top:8px;font-size:13px;font-weight:800;color:#3a2400;background:var(--gold);border-radius:999px;padding:3px 12px;animation:hint 1.4s ease-in-out infinite}
+@keyframes hint{50%{transform:scale(1.08)}}
+.pair.open .label,.pair.shake .hint{opacity:0;transition:opacity .2s}
 .who{opacity:0;transform:scale(.6);transition:.5s cubic-bezier(.2,1.5,.4,1)}
 .pair.open .who{opacity:1;transform:none}
 .who .from{font-weight:800;font-size:20px}
@@ -126,6 +138,7 @@ nav .links a[aria-current=page]{background:rgba(255,255,255,.12)}
 </head>
 <body>
 <canvas id="snow"></canvas>
+<canvas id="fx"></canvas>
 <header>
   <div class="garland" aria-hidden="true" id="garland"></div>
   <div class="wrap">
@@ -252,6 +265,7 @@ const giftSVG=(c1,c2)=>`<svg class="gift" viewBox="0 0 110 110" aria-hidden="tru
 const GIFTS=[['#c8102e','#f4c542'],['#1f7a4c','#f4c542'],['#3fb8ff','#ffffff'],['#f4c542','#c8102e'],['#7b2cbf','#f4c542'],['#e85d04','#ffffff']];
 let timers=[];
 const stopReveal=()=>{timers.forEach(clearTimeout);timers=[]};
+const opened={kids:new Set(),adults:new Set()},drawnAt={};
 function renderSection(k){
   const d=S[k],kids=k==='kids';
   app.className='wrap '+(kids?'kidsmode':'adultsmode');
@@ -260,15 +274,34 @@ function renderSection(k){
     <div class="empty">${giftSVG('#c8102e','#f4c542')}<h3>I folletti sono ancora al lavoro</h3><p>Il sorteggio non è ancora stato fatto. Torna qui appena l'organizzatore avrà mescolato i nomi.</p>${d.names.length?`<p>${d.names.length} partecipanti in lista.</p>`:''}</div>`;
     return;
   }
-  app.innerHTML=`<div class="shead"><div><h2>${kids?'Sorteggio dei bambini':'Sorteggio degli adulti'}</h2><p>${d.pairs.length} pacchi sotto l'albero · <span class="counter" id="cnt">0</span> aperti</p></div>
-    <div class="ctl"><button class="gold" id="go">Apri i regali</button><button class="ghost" id="all">Mostra tutti</button></div></div>
-    <div class="stage" id="stage"></div>`;
-  document.getElementById('go').onclick=()=>reveal(k,false);
-  document.getElementById('all').onclick=()=>reveal(k,true);
+  if(drawnAt[k]!==d.at){opened[k]=new Set();drawnAt[k]=d.at}
+  app.innerHTML=`<div class="shead"><div><h2>${kids?'Sorteggio dei bambini':'Sorteggio degli adulti'}</h2><p>${d.pairs.length} pacchi sotto l'albero · <span class="counter" id="cnt">${opened[k].size}</span> aperti. Tocca il tuo pacco per aprirlo!</p></div>
+    <div class="ctl"><button class="gold" id="all">Apri tutti</button><button class="ghost" id="shut">Richiudi tutti</button></div></div>
+    <div class="stage" id="stage">${d.pairs.map((p,i)=>pairHTML(p,i,opened[k].has(i))).join('')}</div>`;
+  const stage=document.getElementById('stage');
+  stage.onclick=e=>{const b=e.target.closest('.pair');if(b&&!b.classList.contains('open')&&!b.classList.contains('shake'))openGift(k,b,1)};
+  document.getElementById('all').onclick=()=>{
+    stopReveal();
+    [...stage.querySelectorAll('.pair:not(.open):not(.shake)')].forEach((b,n)=>timers.push(setTimeout(()=>openGift(k,b,.45),n*450)));
+  };
+  document.getElementById('shut').onclick=()=>{stopReveal();opened[k]=new Set();render()};
 }
-function pairHTML(p,i){
+function pairHTML(p,i,isOpen){
   const [c1,c2]=GIFTS[i%GIFTS.length];
-  return `<div class="pair" id="p${i}">${giftSVG(c1,c2)}<div class="who"><div class="from">${esc(p.from)}</div><div class="arrow">fa il regalo a</div><div class="to">${esc(p.to)}</div></div></div>`;
+  return `<button class="pair${isOpen?' open':''}" data-i="${i}" style="animation-delay:${Math.min(i,20)*.12}s" aria-label="${isOpen?esc(p.from)+' fa il regalo a '+esc(p.to):'Apri il pacco di '+esc(p.from)}">${giftSVG(c1,c2)}<span class="face"><span class="label"><span class="lfrom">Il pacco di</span><b>${esc(p.from)}</b><span class="hint">Tocca per aprire</span></span><span class="who"><span class="from">${esc(p.from)}</span><span class="arrow">fa il regalo a</span><span class="to">${esc(p.to)}</span></span></span></button>`;
+}
+function openGift(k,b,power){
+  const i=+b.dataset.i,p=S[k].pairs?.[i];if(!p)return;
+  opened[k].add(i);
+  const done=()=>{
+    b.classList.remove('shake');b.classList.add('open');
+    b.setAttribute('aria-label',p.from+' fa il regalo a '+p.to);
+    const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+70,power);sparks(b);
+    const c=document.getElementById('cnt');if(c)c.textContent=opened[k].size;
+    if(opened[k].size===S[k].pairs.length)timers.push(setTimeout(finale,900));
+  };
+  if(reduce){done();return}
+  b.classList.add('shake');timers.push(setTimeout(done,1000));
 }
 function sparks(el){
   if(reduce)return;
@@ -286,27 +319,50 @@ function sleigh(){
   s.innerHTML=`<svg viewBox="0 0 240 70"><g fill="#f4c542" opacity=".9"><path d="M10 40 l14-10 6 4 10-2 4-10 4 10 -6 6 8 8 -14 2z"/><path d="M60 40 l14-10 6 4 10-2 4-10 4 10 -6 6 8 8 -14 2z"/><path d="M110 44 h70 q10 0 14-14 l6 2 q-6 22-22 24 h-62z"/><circle cx="160" cy="28" r="10"/><path d="M152 20 l8-14 8 14z" fill="#c8102e"/></g><path d="M40 38 L110 46 M90 38 L110 46" stroke="#f4c542" stroke-width="1.5"/></svg>`;
   document.body.appendChild(s);setTimeout(()=>s.remove(),9500);
 }
-function reveal(k,instant){
-  stopReveal();
-  const d=S[k],stage=document.getElementById('stage'),cnt=document.getElementById('cnt');
-  if(!stage)return;
-  stage.innerHTML='';
-  document.getElementById('go').textContent='Riapri da capo';
-  if(instant||reduce){
-    stage.innerHTML=d.pairs.map(pairHTML).join('');
-    stage.querySelectorAll('.pair').forEach(e=>e.classList.add('open'));
-    cnt.textContent=d.pairs.length;return;
-  }
+
+/* ---------- confetti and snow bursts ---------- */
+const fx=document.getElementById('fx'),fc=fx.getContext('2d');let parts=[],fxOn=false;
+const CONF=['#c8102e','#f4c542','#1f7a4c','#3fb8ff','#ffffff','#ff7eb6','#7be37b'];
+const fxSize=()=>{fx.width=innerWidth*devicePixelRatio;fx.height=innerHeight*devicePixelRatio};
+fxSize();addEventListener('resize',fxSize);
+const conf=(x,y,vx,vy)=>({t:'c',x,y,vx,vy,r:Math.random()*6.28,vr:(Math.random()-.5)*.35,w:7+Math.random()*7,h:4+Math.random()*4,c:CONF[Math.floor(Math.random()*CONF.length)],life:260});
+const flake=(x,y,vx,vy)=>({t:'s',x,y,vx,vy,s:2+Math.random()*4,ph:Math.random()*6.28,star:Math.random()<.4,rot:Math.random()*6.28,life:320});
+function burst(x,y,power=1){
+  if(reduce)return;
+  for(let i=0;i<110*power;i++){const a=-Math.PI/2+(Math.random()-.5)*2.4,v=6+Math.random()*10;parts.push(conf(x,y,Math.cos(a)*v,Math.sin(a)*v))}
+  for(let i=0;i<70*power;i++){const a=Math.random()*6.28,v=1+Math.random()*5;parts.push(flake(x,y,Math.cos(a)*v,Math.sin(a)*v-2.5))}
+  for(let i=0;i<40*power;i++)parts.push(flake(x+(Math.random()-.5)*360,y-120-Math.random()*200,0,Math.random()));
+  if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}
+}
+function finale(){
+  if(reduce)return;
+  for(let i=0;i<220;i++)parts.push(conf(Math.random()*innerWidth,-20-Math.random()*innerHeight*.6,(Math.random()-.5)*2,2+Math.random()*3));
+  for(let i=0;i<160;i++)parts.push(flake(Math.random()*innerWidth,-10-Math.random()*innerHeight*.6,0,1+Math.random()));
+  parts.forEach(p=>p.life+=200);
+  if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}
   sleigh();
-  d.pairs.forEach((p,i)=>{
-    timers.push(setTimeout(()=>{
-      stage.insertAdjacentHTML('beforeend',pairHTML(p,i));
-      const el=document.getElementById('p'+i);
-      el.scrollIntoView({behavior:'smooth',block:'nearest'});
-      timers.push(setTimeout(()=>el.classList.add('shake'),700));
-      timers.push(setTimeout(()=>{el.classList.add('open');sparks(el);cnt.textContent=i+1;if(i===d.pairs.length-1)timers.push(setTimeout(()=>{sleigh();timers=[]},1200))},1800));
-    },600+i*2600));
-  });
+}
+function fxTick(t){
+  const k=devicePixelRatio;fc.clearRect(0,0,fx.width,fx.height);
+  parts=parts.filter(p=>--p.life>0&&p.y<innerHeight+30);
+  for(const p of parts){
+    fc.globalAlpha=Math.min(1,p.life/50);
+    if(p.t==='c'){
+      p.vx*=.985;p.vy=p.vy*.985+.22;p.x+=p.vx+Math.sin(t/300+p.r)*.5;p.y+=p.vy;p.r+=p.vr;
+      fc.save();fc.translate(p.x*k,p.y*k);fc.rotate(p.r);fc.scale(1,Math.cos(p.r*2.3));
+      fc.fillStyle=p.c;fc.fillRect(-p.w*k/2,-p.h*k/2,p.w*k,p.h*k);fc.restore();
+    }else{
+      p.vx*=.96;p.vy=p.vy*.96+.05;p.x+=p.vx+Math.sin(t/500+p.ph)*.7;p.y+=p.vy+.5;p.rot+=.01;
+      const x=p.x*k,y=p.y*k,s=p.s*k;
+      if(p.star){
+        fc.strokeStyle='#fff';fc.lineWidth=1.3*k;fc.beginPath();
+        for(let j=0;j<3;j++){const a=p.rot+j*Math.PI/3,dx=Math.cos(a)*s*1.6,dy=Math.sin(a)*s*1.6;fc.moveTo(x-dx,y-dy);fc.lineTo(x+dx,y+dy)}
+        fc.stroke();
+      }else{fc.fillStyle='#fff';fc.beginPath();fc.arc(x,y,s*.7,0,7);fc.fill()}
+    }
+  }
+  fc.globalAlpha=1;
+  if(parts.length)requestAnimationFrame(fxTick);else{fxOn=false;fc.clearRect(0,0,fx.width,fx.height)}
 }
 
 /* ---------- admin ---------- */
@@ -432,7 +488,7 @@ p.then(async d=>{
     db.doc('santa/'+k).onSnapshot(s=>{
       S[k]=norm(s.exists?s.data():null);
       if(!loaded&&++seen>=2){clearTimeout(to);loaded=true;modeEl.textContent='';render();return}
-      if(loaded&&!(route()==='gestione'&&document.activeElement?.tagName==='INPUT')&&!timers.length)render();
+      if(loaded&&!(route()==='gestione'&&document.activeElement?.tagName==='INPUT'))render();
     },()=>{if(!loaded&&++seen>=2){clearTimeout(to);loaded=true;render()}});
   }
   loadCred();

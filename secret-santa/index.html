@@ -107,7 +107,30 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pair.open .who{opacity:1;transform:none}
 .who .from{font-weight:800;font-size:20px}
 .who .arrow{color:var(--gold);font-size:14px;font-weight:700;margin:2px 0}
-.who .to{font-family:"Mountains of Christmas",serif;font-size:32px;color:var(--gold);line-height:1.1;overflow-wrap:anywhere}
+.who .to{font-family:"Mountains of Christmas",serif;font-size:32px;color:var(--gold);line-height:1.1;overflow-wrap:anywhere;background:linear-gradient(100deg,#f4c542 30%,#fff6c9 50%,#f4c542 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shine 3s linear infinite}
+#reveal{position:fixed;inset:0;z-index:5;display:grid;place-items:center;overflow:hidden;padding:20px;text-align:center;background:radial-gradient(circle at 50% 50%,rgba(22,70,50,.94),rgba(3,12,8,.98) 70%);opacity:0;transition:opacity .35s;cursor:pointer}
+#reveal[hidden]{display:none}
+#reveal.on{opacity:1}
+.rays{position:absolute;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:repeating-conic-gradient(rgba(244,197,66,.22) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 45%);mask:radial-gradient(circle,#000 0,transparent 45%);opacity:0;transform:scale(.3);transition:opacity 1s,transform 1.2s cubic-bezier(.2,1.2,.4,1)}
+#reveal.name .rays{opacity:1;transform:scale(1);animation:spin 20s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.rbox{position:relative;max-width:100%}
+.rstar{width:70px;height:70px;display:block;margin:0 auto 10px;opacity:0;filter:drop-shadow(0 0 20px #f4c542)}
+#reveal.name .rstar{animation:starpop .9s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes starpop{from{opacity:0;transform:scale(0) rotate(-180deg)}to{opacity:1;transform:none}}
+.rfrom{font-size:clamp(24px,4.5vw,38px);font-weight:800;animation:rise .5s ease-out both}
+.rsub{color:var(--gold);font-weight:800;font-size:clamp(17px,2.6vw,23px);margin:4px 0 14px;animation:rise .5s .2s ease-out both}
+#reveal:not(.name) .rsub::after{content:"…";animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}}
+.rname{font-family:"Mountains of Christmas",serif;font-size:clamp(56px,13vw,150px);line-height:1.05;min-height:1.1em;overflow-wrap:anywhere}
+.rname span{display:inline-block;background:linear-gradient(100deg,#f4c542 25%,#fffbe6 45%,#f4c542 65%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px rgba(244,197,66,.75));animation:letter .8s cubic-bezier(.2,1.6,.4,1) both,shine 2.4s linear infinite}
+@keyframes letter{0%{opacity:0;transform:translateY(-90px) scale(3.2) rotate(-30deg)}60%{opacity:1}}
+@keyframes shine{from{background-position:150% 0}to{background-position:-100% 0}}
+#reveal.name .rname{animation:thump .5s .35s ease-out}
+@keyframes thump{40%{transform:scale(1.08)}}
+.rgo{margin-top:28px;opacity:0;pointer-events:none;transition:opacity .4s}
+#reveal.done .rgo{opacity:1;pointer-events:auto}
 .spark{position:absolute;left:50%;top:70px;width:9px;height:9px;pointer-events:none;border-radius:2px;animation:burst 1s ease-out forwards}
 @keyframes burst{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
 .start{display:grid;place-items:center;padding:20px 0 80px}
@@ -187,6 +210,16 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 <main class="wrap" id="app"><p class="empty">Caricamento della magia natalizia…</p></main>
 <footer class="wrap"><p class="mode" id="mode"></p></footer>
 
+<div id="reveal" hidden aria-live="assertive">
+  <div class="rays" aria-hidden="true"></div>
+  <div class="rbox">
+    <svg class="rstar" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 61,37 96,37 68,58 79,92 50,71 21,92 32,58 4,37 39,37" fill="#f4c542"/></svg>
+    <div class="rfrom"></div>
+    <div class="rsub">fa il regalo a</div>
+    <div class="rname"></div>
+    <button class="gold rgo" id="rgo">Continua</button>
+  </div>
+</div>
 <div class="modal" id="modal" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mtitle">
     <h3 id="mtitle">Sei sicuro?</h3>
@@ -296,7 +329,7 @@ const giftSVG=(c1,c2)=>`<svg class="gift" viewBox="0 0 110 110" aria-hidden="tru
   <path d="M55 32 C40 10 22 18 34 30 Z M55 32 C70 10 88 18 76 30 Z" fill="${c2}"/></g></svg>`;
 const GIFTS=[['#c8102e','#f4c542'],['#1f7a4c','#f4c542'],['#3fb8ff','#ffffff'],['#f4c542','#c8102e'],['#7b2cbf','#f4c542'],['#e85d04','#ffffff']];
 let timers=[];
-const stopReveal=()=>{timers.forEach(clearTimeout);timers=[]};
+const stopReveal=()=>{timers.forEach(clearTimeout);timers=[];if(typeof closeReveal==='function')closeReveal(true)};
 const opened={kids:new Set(),adults:new Set()},drawnAt={},started={},shown={};
 function renderSection(k){
   const d=S[k],kids=k==='kids',title=kids?'Sorteggio dei bambini':'Sorteggio degli adulti';
@@ -362,12 +395,39 @@ function openGift(k,b,power){
     b.setAttribute('aria-label',p.from+' fa il regalo a '+p.to);
     const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+70,power);sparks(b);
     const c=document.getElementById('cnt');if(c)c.textContent=opened[k].size;
-    if(opened[k].size===S[k].pairs.length)timers.push(setTimeout(finale,900));
-    updNext(k);const nb=document.getElementById('next');if(nb&&!nb.hidden)timers.push(setTimeout(()=>nb.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'}),900));
+    timers.push(setTimeout(()=>showReveal(p,()=>{
+      if(opened[k].size===S[k].pairs.length)timers.push(setTimeout(finale,400));
+      updNext(k);const nb=document.getElementById('next');if(nb&&!nb.hidden)timers.push(setTimeout(()=>nb.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'}),400));
+    }),reduce?300:1000));
   };
   if(reduce){sfxShake();timers.push(setTimeout(done,500));return}
   b.classList.add('shake');sfxShake();timers.push(setTimeout(done,1000));
 }
+const rv=document.getElementById('reveal');let rvT=[],rvDone=null;
+function closeReveal(force){
+  if(rv.hidden||(!force&&!rv.classList.contains('done')))return;
+  rvT.forEach(clearTimeout);rvT=[];rv.classList.remove('on');
+  setTimeout(()=>{rv.hidden=true;rv.className=''},350);
+  const f=rvDone;rvDone=null;if(f&&!force)f();
+}
+function showReveal(p,after){
+  rvT.forEach(clearTimeout);rvT=[];rvDone=after;
+  rv.querySelector('.rfrom').textContent=p.from;
+  const nm=rv.querySelector('.rname');nm.textContent='';
+  rv.className='';rv.hidden=false;requestAnimationFrame(()=>rv.classList.add('on'));
+  sfxDrum();
+  const letters=Array.from(p.to);
+  rvT.push(setTimeout(()=>{
+    rv.classList.add('name');
+    letters.forEach((ch,i)=>{const sp=document.createElement('span');sp.textContent=ch===' '?'\u00a0':ch;sp.style.animationDelay=(i*.08)+'s,'+(i*.08)+'s';nm.appendChild(sp)});
+    sfxFanfare(letters.length);
+    burst(innerWidth/2,innerHeight/2,1.4);
+    for(let j=0;j<7;j++)rvT.push(setTimeout(()=>firework(innerWidth*(.12+Math.random()*.76),innerHeight*(.12+Math.random()*.4)),300+j*420));
+    rvT.push(setTimeout(()=>{rv.classList.add('done');document.getElementById('rgo').focus({preventScroll:true})},letters.length*80+900));
+  },reduce?300:1700));
+}
+rv.onclick=()=>closeReveal(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeReveal(false)});
 function sparks(el){
   if(reduce)return;
   const cols=['#f4c542','#c8102e','#fff','#7be37b','#3fb8ff'];
@@ -414,12 +474,25 @@ function finale(){
   if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}
   sleigh();
 }
+function firework(x,y){
+  if(reduce)return;
+  const cs=[['#f4c542','#fff6c9'],['#ff4d6d','#ffd1dc'],['#7be37b','#e6ffe6'],['#3fb8ff','#dff4ff'],['#ff9f1c','#fff']][Math.floor(Math.random()*5)];
+  for(let i=0;i<90;i++){const a=i/90*6.283+Math.random()*.1,v=2.5+Math.random()*4.5;parts.push({t:'f',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:cs[i%2],life:70+Math.random()*40})}
+  sfxBoom();
+  if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}
+}
 function fxTick(t){
   const k=devicePixelRatio;fc.clearRect(0,0,fx.width,fx.height);
   parts=parts.filter(p=>--p.life>0&&p.y<innerHeight+30);
   for(const p of parts){
     fc.globalAlpha=Math.min(1,p.life/50);
-    if(p.t==='c'){
+    if(p.t==='f'){
+      p.vx*=.965;p.vy=p.vy*.965+.06;p.x+=p.vx;p.y+=p.vy;
+      fc.globalCompositeOperation='lighter';fc.fillStyle=p.c;
+      fc.beginPath();fc.arc(p.x*k,p.y*k,(p.life>40?2.4:1.6)*k,0,7);fc.fill();
+      fc.globalAlpha*=.35;fc.beginPath();fc.arc((p.x-p.vx*2)*k,(p.y-p.vy*2)*k,1.4*k,0,7);fc.fill();
+      fc.globalCompositeOperation='source-over';
+    }else if(p.t==='c'){
       p.vx*=.985;p.vy=p.vy*.985+.22;p.x+=p.vx+Math.sin(t/300+p.r)*.5;p.y+=p.vy;p.r+=p.vr;
       fc.save();fc.translate(p.x*k,p.y*k);fc.rotate(p.r);fc.scale(1,Math.cos(p.r*2.3));
       fc.fillStyle=p.c;fc.fillRect(-p.w*k/2,-p.h*k/2,p.w*k,p.h*k);fc.restore();
@@ -587,6 +660,37 @@ function sfxOpen(power=1){
   ['C6','E6','G6','C7','E7'].forEach((n,i)=>bell(hz(n),t+.06+i*.07,1.8,.28*(power<1?.7:1),sfxG));
   for(let i=0;i<7;i++)bell(1800+Math.random()*2600,t+.45+Math.random()*.9,.7,.06,sfxG);
   tone('sine',120,55,t+.74,.22,.55,sfxG);tone('triangle',240,90,t+.74,.08,.15,sfxG);
+}
+function sfxDrum(){
+  if(!canSfx())return;const t0=ac.currentTime;let t=t0,step=.075;
+  while(t<t0+1.55){
+    const v=.08+.32*((t-t0)/1.55);
+    const s=ac.createBufferSource(),hp=ac.createBiquadFilter(),g=ac.createGain();
+    s.buffer=noise;hp.type='highpass';hp.frequency.value=1200;env(g,t,v,.06);
+    s.connect(hp);hp.connect(g);g.connect(sfxG);s.start(t);s.stop(t+.1);
+    tone('triangle',180,140,t,.05,v*.5,sfxG);
+    t+=step;step=Math.max(.035,step*.97);
+  }
+}
+function crash(t,vol){
+  const s=ac.createBufferSource(),hp=ac.createBiquadFilter(),g=ac.createGain();
+  s.buffer=noise;s.loop=true;hp.type='highpass';hp.frequency.value=4500;env(g,t,vol,1.6);
+  s.connect(hp);hp.connect(g);g.connect(sfxG);s.start(t);s.stop(t+1.7);
+}
+function sfxFanfare(n){
+  if(!canSfx())return;const t=ac.currentTime;
+  crash(t,.35);tone('sine',90,45,t,.4,.7,sfxG);
+  const brass=(f,tt,d,v)=>{const o=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.frequency.setValueAtTime(600,tt);lp.frequency.linearRampToValueAtTime(2600,tt+.08);
+    g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(v,tt+.04);g.gain.setValueAtTime(v,tt+d-.1);g.gain.exponentialRampToValueAtTime(.0001,tt+d+.3);o.connect(lp);lp.connect(g);g.connect(sfxG);o.start(tt);o.stop(tt+d+.35)};
+  [['G4',0,.14],['G4',.16,.14],['G4',.32,.14],['C5',.5,1.4]].forEach(([nn,o,d])=>{brass(hz(nn),t+o,d,.1);brass(hz(nn)*1.25,t+o,d,.06)});
+  ['C5','E5','G5','C6'].forEach(nn=>bell(hz(nn),t+.5,2.6,.14,sfxG));
+  const sc=['C6','D6','E6','G6','A6','C7','D7','E7'];
+  for(let i=0;i<Math.min(n,16);i++)bell(hz(sc[i%sc.length]),t+i*.08,.6,.12,sfxG);
+}
+function sfxBoom(){
+  if(!canSfx())return;const t=ac.currentTime;
+  tone('sine',160,40,t,.35,.35,sfxG);
+  for(let i=0;i<10;i++){const tt=t+.15+Math.random()*.6;const s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;bp.type='bandpass';bp.frequency.value=2500+Math.random()*3000;bp.Q.value=2;env(g,tt,.12,.04);s.connect(bp);bp.connect(g);g.connect(sfxG);s.start(tt);s.stop(tt+.06)}
 }
 function sfxDeal(i){
   if(!canSfx())return;const t=ac.currentTime,sc=['C6','D6','E6','G6','A6','C7','A6','G6','E6','D6'];

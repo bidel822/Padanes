@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa di Natale</title>
+<meta name="claude:search" content="Pagina natalizia animata per il sorteggio del Secret Santa, con una sezione per i bambini e una per gli adulti. Gli abbinamenti si rivelano uno alla volta aprendo pacchi regalo sotto la neve, tra scintille e luci. Un'area di gestione protetta da nome utente e password permette di gestire i partecipanti, le esclusioni tra coppie, lanciare e azzerare il sorteggio. Simile a un estrattore di nomi o a un generatore di scambio regali.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c2a1e;--bg2:#08203a;--ink:#fdf7ec;--mute:#c9d8cf;--red:#c8102e;--red2:#8e0c20;--gold:#f4c542;--green:#1f7a4c;--card:#123a2a;--line:#2a5a44}
+html{background:#061a12}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0%,#14402e 0%,var(--bg) 45%,#061a12 100%) fixed;color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.xmas{font-family:"Mountains of Christmas",Georgia,serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,7vw,64px);color:var(--ink);text-shadow:0 3px 0 var(--red2),0 0 24px rgba(244,197,66,.35)}
+h2{font-size:clamp(30px,5vw,44px)}
+h3{font-size:28px}
+a{color:var(--gold)}
+button,input,select{font:inherit}
+button{cursor:pointer;min-height:44px;border-radius:999px;border:0;padding:10px 22px;font-weight:800;background:var(--red);color:#fff;box-shadow:0 4px 0 var(--red2);transition:transform .15s}
+button:hover{transform:translateY(-2px)}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--red2)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.alt{background:var(--green);box-shadow:0 4px 0 #0f4a2c}
+button.gold{background:var(--gold);color:#3a2400;box-shadow:0 4px 0 #b38714}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button.sm{min-height:36px;padding:6px 14px;font-size:14px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+input,select{min-height:44px;font-size:16px;border-radius:12px;border:2px solid var(--line);background:#0a2219;color:var(--ink);padding:8px 12px;width:100%}
+label{font-weight:600;font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+main,header,footer{position:relative;z-index:1}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+
+/* garland */
+.garland{display:flex;justify-content:space-around;height:34px;position:relative;overflow:hidden}
+.garland::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:30px;border-bottom:3px solid #0b3b26;border-radius:0 0 50% 50%/0 0 100% 100%}
+.garland i{width:12px;height:18px;border-radius:50%;margin-top:12px;animation:tw 1.6s infinite alternate}
+.garland i:nth-child(4n+1){background:var(--red);color:var(--red)}
+.garland i:nth-child(4n+2){background:var(--gold);color:var(--gold);animation-delay:.4s}
+.garland i:nth-child(4n+3){background:#3fb8ff;color:#3fb8ff;animation-delay:.8s}
+.garland i:nth-child(4n){background:#7be37b;color:#7be37b;animation-delay:1.2s}
+@keyframes tw{from{opacity:.35;box-shadow:none}to{opacity:1;box-shadow:0 0 14px 3px currentColor}}
+
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0}
+nav .brand{font-family:"Mountains of Christmas",serif;font-size:26px;color:var(--gold);text-decoration:none}
+nav .links{display:flex;gap:6px;flex-wrap:wrap}
+nav .links a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 14px;border-radius:999px}
+nav .links a[aria-current=page]{background:rgba(255,255,255,.12)}
+
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding:20px 0 40px}
+.hero p.lead{font-size:18px;color:var(--mute);max-width:46ch;margin:18px 0 26px}
+.tree{width:100%;max-height:62vh}
+.portals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.portal{display:block;text-decoration:none;color:var(--ink);border-radius:22px;padding:22px;position:relative;overflow:hidden;transition:transform .2s}
+.portal:hover{transform:translateY(-4px) rotate(-.5deg)}
+.portal.kids{background:repeating-linear-gradient(135deg,var(--red) 0 22px,#d93448 22px 44px)}
+.portal.adults{background:linear-gradient(160deg,#18523a,#0d3324);box-shadow:inset 0 0 0 2px var(--gold)}
+.portal h3{font-size:34px}
+.portal span{display:block;font-weight:600;margin-top:6px}
+.portal .st{display:inline-block;margin-top:14px;background:rgba(0,0,0,.35);padding:4px 12px;border-radius:999px;font-size:14px}
+.tree .bulb{animation:tw 1.4s infinite alternate}
+.tree .star{transform-origin:150px 40px;animation:pulse 2.4s infinite ease-in-out}
+@keyframes pulse{50%{transform:scale(1.12)}}
+
+/* section */
+.shead{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;padding:24px 0 10px}
+.shead p{color:var(--mute);margin:8px 0 0}
+.ctl{display:flex;gap:10px;flex-wrap:wrap}
+.stage{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:20px 0 60px}
+.pair{position:relative;background:var(--card);border-radius:20px;padding:18px 16px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);border:2px solid var(--line);animation:drop .7s cubic-bezier(.2,1.4,.4,1) both}
+.kidsmode .pair{border-color:var(--red);background:linear-gradient(180deg,#1a4634,#123a2a)}
+.adultsmode .pair{border-color:#7a6320}
+@keyframes drop{from{opacity:0;transform:translateY(-60px) scale(.7) rotate(-6deg)}}
+.gift{width:110px;height:110px;margin:0 auto 6px;display:block;overflow:visible}
+.gift .lid{transform-box:fill-box;transform-origin:50% 100%}
+.pair.shake .gift{animation:shake .5s ease-in-out 2}
+.pair.open .gift .lid{animation:lid .8s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@keyframes lid{to{transform:translate(28px,-46px) rotate(38deg);opacity:0}}
+.who{opacity:0;transform:scale(.6);transition:.5s cubic-bezier(.2,1.5,.4,1)}
+.pair.open .who{opacity:1;transform:none}
+.who .from{font-weight:800;font-size:20px}
+.who .arrow{color:var(--gold);font-size:14px;font-weight:700;margin:2px 0}
+.who .to{font-family:"Mountains of Christmas",serif;font-size:32px;color:var(--gold);line-height:1.1;overflow-wrap:anywhere}
+.spark{position:absolute;left:50%;top:70px;width:9px;height:9px;pointer-events:none;border-radius:2px;animation:burst 1s ease-out forwards}
+@keyframes burst{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.empty{text-align:center;padding:50px 18px 80px;color:var(--mute)}
+.empty svg{width:140px;margin-bottom:10px}
+.counter{font-weight:800;color:var(--gold)}
+.sleigh{position:fixed;top:12vh;left:-260px;width:240px;z-index:2;pointer-events:none;animation:fly 9s linear forwards}
+@keyframes fly{to{transform:translate(calc(100vw + 520px),-8vh)}}
+
+/* admin */
+.panel{background:rgba(8,32,22,.82);border:2px solid var(--line);border-radius:22px;padding:22px;backdrop-filter:blur(4px)}
+.login{max-width:420px;margin:40px auto 80px;display:grid;gap:14px}
+.err{color:#ff9aa8;font-weight:700;min-height:1.4em;margin:0}
+.ok{color:#9ff0b8;font-weight:700}
+.tabs{display:flex;gap:8px;margin:10px 0 18px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.tabs button[aria-selected=true]{background:var(--gold);color:#3a2400;box-shadow:none}
+.agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:60px}
+.agrid .full{grid-column:1/-1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 140px}
+.row>button{flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding:0;list-style:none}
+.chips li{display:flex;align-items:center;gap:6px;background:#0a2219;border:2px solid var(--line);border-radius:999px;padding:4px 6px 4px 14px;font-weight:700}
+.chips li button{min-height:30px;width:30px;padding:0;border-radius:50%;background:var(--red2);box-shadow:none;font-size:14px}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.res{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.res li{background:#0a2219;border-radius:12px;padding:8px 12px}
+.res b{color:var(--gold)}
+.badge{display:inline-block;font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--green)}
+.badge.no{background:#5a3a10}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:10;padding:18px}
+.modal .panel{max-width:440px;width:100%}
+.modal[hidden]{display:none}
+.mode{font-size:13px;color:var(--mute);text-align:center;padding:16px 0 30px}
+@media(max-width:760px){.hero,.agrid{grid-template-columns:minmax(0,1fr)}.tree{max-height:40vh}.portals{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.who{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<header>
+  <div class="garland" aria-hidden="true" id="garland"></div>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#">Secret Santa</a>
+      <div class="links">
+        <a href="#bambini" data-r="bambini">Bambini</a>
+        <a href="#adulti" data-r="adulti">Adulti</a>
+        <a href="#gestione" data-r="gestione">Gestione</a>
+      </div>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="app"><p class="empty">Caricamento della magia natalizia…</p></main>
+<footer class="wrap"><p class="mode" id="mode"></p></footer>
+
+<div class="modal" id="modal" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <h3 id="mtitle">Sei sicuro?</h3>
+    <p id="mtext"></p>
+    <div class="ctl"><button id="myes">Conferma</button><button class="ghost" id="mno">Annulla</button></div>
+  </div>
+</div>
+
+<script>
+{
+const KINDS={bambini:'kids',adulti:'adults'};
+const LABEL={kids:'Bambini',adults:'Adulti'};
+const DEF_USER='admin',DEF_PASS='natale';
+const blank=()=>({names:[],excl:[],pairs:null,at:null});
+const S={kids:blank(),adults:blank()};
+let db=null,cred=null,adminTab='kids',flash='',loaded=false;
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- storage: shared db, or this browser as fallback ---------- */
+const LS='secret-santa-';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(LS+k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}};
+const norm=d=>({names:Array.isArray(d?.names)?d.names.map(String):[],excl:Array.isArray(d?.excl)?d.excl.filter(p=>Array.isArray(p)&&p.length===2).map(p=>p.map(String)):[],pairs:Array.isArray(d?.pairs)?d.pairs.map(p=>({from:String(p.from),to:String(p.to)})):null,at:d?.at||null});
+async function save(kind){
+  const v=JSON.parse(JSON.stringify(S[kind]));
+  if(db){await db.doc('santa/'+kind).set(v)}else{lsSet(kind,v)}
+}
+async function loadCred(){
+  if(db){try{const s=await db.doc('auth/cred').get();cred=s.exists?s.data():null}catch(e){cred=null}}
+  else cred=lsGet('cred');
+}
+async function saveCred(c){cred=c;if(db)await db.doc('auth/cred').set(c);else lsSet('cred',c)}
+async function sha(t){
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=5381;for(const ch of t)h=(h*33^ch.charCodeAt(0))>>>0;return 'djb'+h}
+}
+
+/* ---------- draw: random derangement respecting exclusions ---------- */
+function draw(names,excl){
+  const bad=new Set(excl.flatMap(([a,b])=>[a+'\u0001'+b,b+'\u0001'+a]));
+  const givers=shuffle([...names]),used=new Set(),res={};
+  let steps=0;
+  const bt=i=>{
+    if(i===givers.length)return true;
+    if(++steps>200000)return false;
+    const g=givers[i];
+    for(const r of shuffle(names.filter(n=>n!==g&&!used.has(n)&&!bad.has(g+'\u0001'+n)))){
+      used.add(r);res[g]=r;if(bt(i+1))return true;used.delete(r);
+    }
+    return false;
+  };
+  return bt(0)?givers.map(g=>({from:g,to:res[g]})):null;
+}
+
+/* ---------- routing ---------- */
+const route=()=>{const h=location.hash.slice(1);return ['bambini','adulti','gestione'].includes(h)?h:'home'};
+function render(){
+  const r=route();
+  document.querySelectorAll('nav .links a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(!loaded){return}
+  if(r==='home')renderHome();
+  else if(r==='gestione')renderAdmin();
+  else renderSection(KINDS[r]);
+}
+addEventListener('hashchange',()=>{stopReveal();render();scrollTo(0,0)});
+
+/* ---------- home ---------- */
+const treeSVG=()=>{
+  const bulbs=[[150,95,'#f4c542'],[128,135,'#c8102e'],[172,150,'#3fb8ff'],[110,190,'#7be37b'],[150,205,'#f4c542'],[192,200,'#c8102e'],[95,250,'#3fb8ff'],[135,262,'#c8102e'],[175,255,'#7be37b'],[210,268,'#f4c542'],[80,315,'#c8102e'],[120,322,'#f4c542'],[165,318,'#3fb8ff'],[205,326,'#c8102e'],[232,312,'#7be37b']];
+  return `<svg class="tree" viewBox="0 0 300 420" role="img" aria-label="Albero di Natale illuminato con regali">
+  <ellipse cx="150" cy="395" rx="130" ry="16" fill="#fff" opacity=".9"/>
+  <rect x="135" y="340" width="30" height="40" fill="#6b3b1f"/>
+  <polygon points="150,55 215,165 85,165" fill="#1f7a4c"/>
+  <polygon points="150,110 240,240 60,240" fill="#1a6b42"/>
+  <polygon points="150,170 265,345 35,345" fill="#155c38"/>
+  <path d="M100 150 Q150 175 200 150 M80 225 Q150 260 220 225 M58 310 Q150 350 245 310" stroke="#f4c542" stroke-width="3" fill="none" opacity=".8"/>
+  ${bulbs.map(([x,y,c],i)=>`<circle class="bulb" cx="${x}" cy="${y}" r="7" fill="${c}" color="${c}" style="animation-delay:${(i%5)*.3}s"/>`).join('')}
+  <polygon class="star" points="150,18 158,40 182,40 163,54 170,77 150,63 130,77 137,54 118,40 142,40" fill="#f4c542"/>
+  <g><rect x="40" y="352" width="56" height="40" rx="4" fill="#c8102e"/><rect x="64" y="352" width="8" height="40" fill="#f4c542"/><rect x="36" y="344" width="64" height="12" rx="3" fill="#e02a45"/></g>
+  <g><rect x="205" y="360" width="52" height="32" rx="4" fill="#3fb8ff"/><rect x="227" y="360" width="8" height="32" fill="#fff"/><rect x="201" y="352" width="60" height="11" rx="3" fill="#5cc6ff"/></g>
+  <g><rect x="172" y="372" width="34" height="22" rx="3" fill="#f4c542"/><rect x="186" y="372" width="6" height="22" fill="#c8102e"/></g>
+  </svg>`;
+};
+const status=k=>S[k].pairs?`Sorteggio pronto · ${S[k].pairs.length} regali da scoprire`:`${S[k].names.length} partecipanti · sorteggio in attesa`;
+function renderHome(){
+  app.className='wrap';
+  app.innerHTML=`<section class="hero">
+    <div>
+      <h1>Il sorteggio del Secret Santa</h1>
+      <p class="lead">Ognuno pesca in segreto la persona a cui fare un regalo. Scegli la tua sezione e apri i pacchi uno alla volta per scoprire gli abbinamenti.</p>
+      <div class="portals">
+        <a class="portal kids" href="#bambini"><h3>Bambini</h3><span>Pacchi colorati e tante sorprese</span><em class="st">${esc(status('kids'))}</em></a>
+        <a class="portal adults" href="#adulti"><h3>Adulti</h3><span>Lo scambio dei grandi</span><em class="st">${esc(status('adults'))}</em></a>
+      </div>
+    </div>
+    <div>${treeSVG()}</div>
+  </section>`;
+}
+
+/* ---------- section with reveal ---------- */
+const giftSVG=(c1,c2)=>`<svg class="gift" viewBox="0 0 110 110" aria-hidden="true">
+  <rect x="18" y="46" width="74" height="58" rx="5" fill="${c1}"/><rect x="50" y="46" width="10" height="58" fill="${c2}"/>
+  <g class="lid"><rect x="12" y="32" width="86" height="18" rx="4" fill="${c1}" style="filter:brightness(1.15)"/><rect x="50" y="32" width="10" height="18" fill="${c2}"/>
+  <path d="M55 32 C40 10 22 18 34 30 Z M55 32 C70 10 88 18 76 30 Z" fill="${c2}"/></g></svg>`;
+const GIFTS=[['#c8102e','#f4c542'],['#1f7a4c','#f4c542'],['#3fb8ff','#ffffff'],['#f4c542','#c8102e'],['#7b2cbf','#f4c542'],['#e85d04','#ffffff']];
+let timers=[];
+const stopReveal=()=>{timers.forEach(clearTimeout);timers=[]};
+function renderSection(k){
+  const d=S[k],kids=k==='kids';
+  app.className='wrap '+(kids?'kidsmode':'adultsmode');
+  if(!d.pairs){
+    app.innerHTML=`<div class="shead"><div><h2>${kids?'Sorteggio dei bambini':'Sorteggio degli adulti'}</h2></div></div>
+    <div class="empty">${giftSVG('#c8102e','#f4c542')}<h3>I folletti sono ancora al lavoro</h3><p>Il sorteggio non è ancora stato fatto. Torna qui appena l'organizzatore avrà mescolato i nomi.</p>${d.names.length?`<p>${d.names.length} partecipanti in lista.</p>`:''}</div>`;
+    return;
+  }
+  app.innerHTML=`<div class="shead"><div><h2>${kids?'Sorteggio dei bambini':'Sorteggio degli adulti'}</h2><p>${d.pairs.length} pacchi sotto l'albero · <span class="counter" id="cnt">0</span> aperti</p></div>
+    <div class="ctl"><button class="gold" id="go">Apri i regali</button><button class="ghost" id="all">Mostra tutti</button></div></div>
+    <div class="stage" id="stage"></div>`;
+  document.getElementById('go').onclick=()=>reveal(k,false);
+  document.getElementById('all').onclick=()=>reveal(k,true);
+}
+function pairHTML(p,i){
+  const [c1,c2]=GIFTS[i%GIFTS.length];
+  return `<div class="pair" id="p${i}">${giftSVG(c1,c2)}<div class="who"><div class="from">${esc(p.from)}</div><div class="arrow">fa il regalo a</div><div class="to">${esc(p.to)}</div></div></div>`;
+}
+function sparks(el){
+  if(reduce)return;
+  const cols=['#f4c542','#c8102e','#fff','#7be37b','#3fb8ff'];
+  for(let i=0;i<26;i++){
+    const s=document.createElement('i');s.className='spark';
+    const a=Math.random()*Math.PI*2,r=60+Math.random()*90;
+    s.style.cssText=`background:${cols[i%5]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r-30}px;${i%3?'':'border-radius:50%;'}`;
+    el.appendChild(s);setTimeout(()=>s.remove(),1100);
+  }
+}
+function sleigh(){
+  if(reduce)return;
+  const s=document.createElement('div');s.className='sleigh';s.setAttribute('aria-hidden','true');
+  s.innerHTML=`<svg viewBox="0 0 240 70"><g fill="#f4c542" opacity=".9"><path d="M10 40 l14-10 6 4 10-2 4-10 4 10 -6 6 8 8 -14 2z"/><path d="M60 40 l14-10 6 4 10-2 4-10 4 10 -6 6 8 8 -14 2z"/><path d="M110 44 h70 q10 0 14-14 l6 2 q-6 22-22 24 h-62z"/><circle cx="160" cy="28" r="10"/><path d="M152 20 l8-14 8 14z" fill="#c8102e"/></g><path d="M40 38 L110 46 M90 38 L110 46" stroke="#f4c542" stroke-width="1.5"/></svg>`;
+  document.body.appendChild(s);setTimeout(()=>s.remove(),9500);
+}
+function reveal(k,instant){
+  stopReveal();
+  const d=S[k],stage=document.getElementById('stage'),cnt=document.getElementById('cnt');
+  if(!stage)return;
+  stage.innerHTML='';
+  document.getElementById('go').textContent='Riapri da capo';
+  if(instant||reduce){
+    stage.innerHTML=d.pairs.map(pairHTML).join('');
+    stage.querySelectorAll('.pair').forEach(e=>e.classList.add('open'));
+    cnt.textContent=d.pairs.length;return;
+  }
+  sleigh();
+  d.pairs.forEach((p,i)=>{
+    timers.push(setTimeout(()=>{
+      stage.insertAdjacentHTML('beforeend',pairHTML(p,i));
+      const el=document.getElementById('p'+i);
+      el.scrollIntoView({behavior:'smooth',block:'nearest'});
+      timers.push(setTimeout(()=>el.classList.add('shake'),700));
+      timers.push(setTimeout(()=>{el.classList.add('open');sparks(el);cnt.textContent=i+1;if(i===d.pairs.length-1)timers.push(setTimeout(()=>{sleigh();timers=[]},1200))},1800));
+    },600+i*2600));
+  });
+}
+
+/* ---------- admin ---------- */
+const isAuth=()=>{try{return sessionStorage.getItem(LS+'auth')==='1'}catch(e){return window.__auth===1}};
+const setAuth=v=>{try{v?sessionStorage.setItem(LS+'auth','1'):sessionStorage.removeItem(LS+'auth')}catch(e){}window.__auth=v?1:0};
+function renderAdmin(){
+  app.className='wrap';
+  if(!isAuth()){
+    app.innerHTML=`<form class="panel login" id="lf"><h2>Area di gestione</h2>
+      <div><label for="lu">Nome utente</label><input id="lu" autocomplete="username" required></div>
+      <div><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required></div>
+      <p class="err" id="lerr"></p><button type="submit">Entra</button>
+      ${cred?'':`<p class="note">Primo accesso: nome utente <b>${DEF_USER}</b>, password <b>${DEF_PASS}</b>. Cambiale subito dopo l'ingresso.</p>`}</form>`;
+    document.getElementById('lf').onsubmit=async e=>{
+      e.preventDefault();
+      const u=document.getElementById('lu').value.trim(),p=document.getElementById('lp').value;
+      await loadCred();
+      const ok=cred?.hash?(await sha(u+':'+p))===cred.hash:(u===DEF_USER&&p===DEF_PASS);
+      if(ok){setAuth(true);render()}else document.getElementById('lerr').textContent='Nome utente o password non corretti.';
+    };
+    return;
+  }
+  const k=adminTab,d=S[k],locked=!!d.pairs;
+  const opts=d.names.map(n=>`<option>${esc(n)}</option>`).join('');
+  app.innerHTML=`<div class="shead"><div><h2>Gestione del sorteggio</h2><p>${db?'Le modifiche sono condivise con chi apre la pagina.':'Modalità locale: i dati restano in questo browser.'}</p></div><button class="ghost sm" id="logout">Esci</button></div>
+  <div class="tabs" role="tablist">${['kids','adults'].map(t=>`<button role="tab" aria-selected="${t===k}" data-t="${t}">${LABEL[t]} · ${S[t].names.length}</button>`).join('')}</div>
+  ${flash?`<p class="ok" role="status">${esc(flash)}</p>`:''}
+  <div class="agrid">
+    <section class="panel">
+      <h3>Partecipanti</h3>
+      <form class="row" id="nf"><div><label for="nn">Nuovo nome</label><input id="nn" maxlength="40" ${locked?'disabled':''} placeholder="Es. Nonna Lucia"></div><button class="alt" ${locked?'disabled':''}>Aggiungi</button></form>
+      <ul class="chips">${d.names.map((n,i)=>`<li>${esc(n)}<button data-rm="${i}" aria-label="Rimuovi ${esc(n)}" ${locked?'disabled':''}>✕</button></li>`).join('')||'<li style="border-style:dashed">Nessun nome ancora</li>'}</ul>
+      ${locked?'<p class="note">Il sorteggio è già stato fatto: resettalo per modificare partecipanti ed esclusioni.</p>':''}
+    </section>
+    <section class="panel">
+      <h3>Esclusioni</h3>
+      <p class="note" style="margin-top:4px">Le due persone non potranno pescarsi a vicenda (es. marito e moglie).</p>
+      <form class="row" id="xf"><div><label for="xa">Persona</label><select id="xa" ${locked?'disabled':''}>${opts}</select></div><div><label for="xb">Non con</label><select id="xb" ${locked?'disabled':''}>${opts}</select></div><button class="alt" ${locked||d.names.length<2?'disabled':''}>Escludi</button></form>
+      <ul class="chips">${d.excl.map(([a,b],i)=>`<li>${esc(a)} ✕ ${esc(b)}<button data-rx="${i}" aria-label="Rimuovi esclusione" ${locked?'disabled':''}>✕</button></li>`).join('')||'<li style="border-style:dashed">Nessuna esclusione</li>'}</ul>
+      <p class="err" id="xerr"></p>
+    </section>
+    <section class="panel full">
+      <div class="row" style="justify-content:space-between;align-items:center"><h3 style="flex:1 1 200px">Sorteggio ${LABEL[k].toLowerCase()} <span class="badge ${locked?'':'no'}">${locked?'Fatto':'Da fare'}</span></h3>
+      <div class="ctl" style="flex:0 0 auto"><button class="gold" id="run" ${locked||d.names.length<2?'disabled':''}>Avvia sorteggio</button><button id="reset" ${locked?'':'disabled'}>Reset sorteggio</button></div></div>
+      <p class="err" id="rerr"></p>
+      ${locked?`<p class="note">Estratto il ${esc(new Date(d.at).toLocaleString('it-IT'))}. Gli abbinamenti sono visibili nella sezione <a href="#${k==='kids'?'bambini':'adulti'}">${LABEL[k]}</a>.</p>
+      <details><summary style="cursor:pointer;margin-top:10px;font-weight:700">Vedi gli abbinamenti</summary><ul class="res">${d.pairs.map(p=>`<li>${esc(p.from)} → <b>${esc(p.to)}</b></li>`).join('')}</ul></details>`:'<p class="note">Servono almeno 2 partecipanti; con le esclusioni ne servono di più.</p>'}
+    </section>
+    <section class="panel full">
+      <h3>Credenziali di accesso</h3>
+      <form class="row" id="cf" style="margin-top:10px"><div><label for="cu">Nuovo nome utente</label><input id="cu" autocomplete="username" required></div><div><label for="cp">Nuova password</label><input id="cp" type="password" autocomplete="new-password" minlength="4" required></div><button class="alt">Salva credenziali</button></form>
+      <p class="err" id="cerr"></p>
+    </section>
+  </div>`;
+  flash='';
+  const $=id=>document.getElementById(id);
+  $('logout').onclick=()=>{setAuth(false);render()};
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{adminTab=b.dataset.t;render()});
+  $('nf').onsubmit=async e=>{
+    e.preventDefault();const v=$('nn').value.trim().replace(/\s+/g,' ');
+    if(!v)return;
+    if(d.names.some(n=>n.toLowerCase()===v.toLowerCase())){$('nn').setCustomValidity('Nome già presente');$('nn').reportValidity();$('nn').setCustomValidity('');return}
+    d.names.push(v);await commit(k);setTimeout(()=>$('nn')?.focus(),0);
+  };
+  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
+    const n=d.names[+b.dataset.rm];d.names.splice(+b.dataset.rm,1);d.excl=d.excl.filter(p=>!p.includes(n));await commit(k);
+  });
+  $('xf').onsubmit=async e=>{
+    e.preventDefault();const a=$('xa').value,b=$('xb').value;
+    if(a===b){$('xerr').textContent='Scegli due persone diverse.';return}
+    if(d.excl.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a))){$('xerr').textContent='Esclusione già presente.';return}
+    d.excl.push([a,b]);await commit(k);
+  };
+  app.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{d.excl.splice(+b.dataset.rx,1);await commit(k)});
+  $('run').onclick=async()=>{
+    const res=draw(d.names,d.excl);
+    if(!res){$('rerr').textContent='Impossibile trovare abbinamenti validi con queste esclusioni. Rimuovine qualcuna o aggiungi partecipanti.';return}
+    d.pairs=res;d.at=new Date().toISOString();flash=`Sorteggio ${LABEL[k].toLowerCase()} completato!`;await commit(k);
+  };
+  $('reset').onclick=()=>ask('Reset del sorteggio',`Gli abbinamenti ${LABEL[k].toLowerCase()} verranno cancellati e potrai rifare il sorteggio.`,async()=>{d.pairs=null;d.at=null;flash='Sorteggio azzerato.';await commit(k)});
+  $('cf').onsubmit=async e=>{
+    e.preventDefault();const u=$('cu').value.trim(),p=$('cp').value;
+    try{await saveCred({user:u,hash:await sha(u+':'+p)});flash='Credenziali aggiornate.';render()}
+    catch(err){$('cerr').textContent='Non è stato possibile salvare: solo il proprietario della pagina può farlo.'}
+  };
+}
+async function commit(k){
+  try{await save(k)}catch(e){flash='';const el=document.getElementById('rerr')||document.getElementById('xerr');if(el)el.textContent='Salvataggio non riuscito: solo il proprietario o gli editor della pagina possono modificare i dati.';return}
+  render();
+}
+function ask(title,text,fn){
+  const m=document.getElementById('modal');
+  document.getElementById('mtitle').textContent=title;document.getElementById('mtext').textContent=text;
+  m.hidden=false;document.getElementById('mno').focus();
+  document.getElementById('myes').onclick=()=>{m.hidden=true;fn()};
+  document.getElementById('mno').onclick=()=>{m.hidden=true};
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('modal').hidden=true});
+
+/* ---------- snow ---------- */
+const cv=document.getElementById('snow'),cx=cv.getContext('2d');let flakes=[];
+const size=()=>{cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;flakes=Array.from({length:Math.min(160,Math.round(innerWidth/8))},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:(Math.random()*2.4+.8)*devicePixelRatio,s:Math.random()*.8+.4,w:Math.random()*6}))};
+size();addEventListener('resize',size);
+const tick=t=>{cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='rgba(255,255,255,.85)';
+  for(const f of flakes){f.y+=f.s*devicePixelRatio;f.x+=Math.sin(t/1400+f.w)*.4*devicePixelRatio;if(f.y>cv.height){f.y=-5;f.x=Math.random()*cv.width}cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill()}
+  if(!reduce)requestAnimationFrame(tick)};
+requestAnimationFrame(tick);
+document.getElementById('garland').innerHTML='<i></i>'.repeat(28);
+
+/* ---------- start ---------- */
+const modeEl=document.getElementById('mode');
+function startLocal(){
+  for(const k of ['kids','adults'])S[k]=norm(lsGet(k));
+  cred=lsGet('cred');loaded=true;modeEl.textContent='Modalità locale: i dati sono salvati solo in questo browser.';render();
+}
+render();
+const p=window.claude?.use?window.claude.use('db'):Promise.resolve(null);
+const to=setTimeout(()=>{if(!loaded)startLocal()},10000);
+p.then(async d=>{
+  if(!d){clearTimeout(to);if(!loaded)startLocal();return}
+  db=d;let seen=0;
+  for(const k of ['kids','adults']){
+    db.doc('santa/'+k).onSnapshot(s=>{
+      S[k]=norm(s.exists?s.data():null);
+      if(!loaded&&++seen>=2){clearTimeout(to);loaded=true;modeEl.textContent='';render();return}
+      if(loaded&&!(route()==='gestione'&&document.activeElement?.tagName==='INPUT')&&!timers.length)render();
+    },()=>{if(!loaded&&++seen>=2){clearTimeout(to);loaded=true;render()}});
+  }
+  loadCred();
+}).catch(()=>{clearTimeout(to);if(!loaded)startLocal()});
+}
+</script>
+</body>
+</html>

@@ -35,14 +35,15 @@ label{font-weight:600;font-size:14px;color:var(--mute);display:block;margin-bott
 main,header,footer{position:relative;z-index:1}
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
 
-/* garland */
-.garland{display:flex;justify-content:space-around;height:34px;position:relative;overflow:hidden}
-.garland::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:30px;border-bottom:3px solid #0b3b26;border-radius:0 0 50% 50%/0 0 100% 100%}
-.garland i{width:12px;height:18px;border-radius:50%;margin-top:12px;animation:tw 1.6s infinite alternate}
-.garland i:nth-child(4n+1){background:var(--red);color:var(--red)}
-.garland i:nth-child(4n+2){background:var(--gold);color:var(--gold);animation-delay:.4s}
-.garland i:nth-child(4n+3){background:#3fb8ff;color:#3fb8ff;animation-delay:.8s}
-.garland i:nth-child(4n){background:#7be37b;color:#7be37b;animation-delay:1.2s}
+/* garland: fir branch with hanging bulbs, drawn by script */
+.garland{height:68px;position:relative;overflow:hidden;pointer-events:none}
+.garland svg{display:block;width:100%;height:68px}
+.lb .halo{opacity:.6;animation:halo 2.6s ease-in-out infinite;animation-delay:var(--d)}
+.lb .glass{animation:glass 2.6s ease-in-out infinite;animation-delay:var(--d)}
+.lb .sw{transform-box:fill-box;transform-origin:50% 0;animation:sway 3.4s ease-in-out infinite alternate;animation-delay:var(--s)}
+@keyframes halo{0%,100%{opacity:.12}50%{opacity:1}}
+@keyframes glass{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes sway{from{transform:rotate(calc(var(--r) - 4deg))}to{transform:rotate(calc(var(--r) + 4deg))}}
 @keyframes tw{from{opacity:.35;box-shadow:none}to{opacity:1;box-shadow:0 0 14px 3px currentColor}}
 
 nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0}
@@ -694,7 +695,40 @@ const tick=t=>{cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='rgba(255,255,2
   for(const f of flakes){f.y+=f.s*devicePixelRatio;f.x+=Math.sin(t/1400+f.w)*.4*devicePixelRatio;if(f.y>cv.height){f.y=-5;f.x=Math.random()*cv.width}cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill()}
   if(!reduce)requestAnimationFrame(tick)};
 requestAnimationFrame(tick);
-document.getElementById('garland').innerHTML='<i></i>'.repeat(28);
+/* ---------- header string of lights ---------- */
+function drawGarland(){
+  const g=document.getElementById('garland'),W=Math.max(320,innerWidth),H=68,sp=W<600?44:52,n=Math.ceil(W/sp)+1;
+  const C=[['#ff3045','#ffb3bb'],['#ffc531','#fff3c4'],['#2fa8ff','#c9ecff'],['#4fdc6a','#d2ffdb'],['#ff6ad5','#ffd6f4'],['#ff8a1c','#ffe0bf']];
+  let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+  let defs='',wire='M-10 9',wire2='M-10 11',needles='',bulbs='';
+  C.forEach(([c,h],i)=>{defs+=`<radialGradient id="gl${i}" cx=".38" cy=".35" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="${h}"/><stop offset=".75" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".85"/></radialGradient><radialGradient id="hl${i}"><stop offset="0" stop-color="${c}" stop-opacity=".9"/><stop offset=".45" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`});
+  /* fir branch along the top edge */
+  for(let x=-10;x<W+10;x+=1.8){
+    const y=1+rnd()*6,len=8+rnd()*9,a=(rnd()*1.2+.3)*(rnd()<.5?-1:1);
+    needles+=`<path d="M${x.toFixed(1)} ${y.toFixed(1)} l${(Math.sin(a)*len).toFixed(1)} ${(Math.cos(a)*len*.8).toFixed(1)}" stroke="${['#0b3f25','#145a35','#1f7a4c','#2a8a57'][Math.floor(rnd()*4)]}"/>`;
+  }
+  let berries='';
+  for(let x=20;x<W;x+=90+rnd()*80){berries+=`<circle cx="${x.toFixed(0)}" cy="7" r="2.6" fill="#d61f36"/><circle cx="${(x+4).toFixed(0)}" cy="9" r="2.4" fill="#b5122a"/><circle cx="${(x-.8).toFixed(0)}" cy="6" r=".8" fill="#fff" opacity=".7"/>`}
+  for(let i=0;i<n;i++){
+    const x0=i*sp-10,x1=x0+sp,mx=(x0+x1)/2,sag=24+rnd()*5;
+    wire+=` Q${mx} ${sag*2-9} ${x1} 9`;wire2+=` Q${mx} ${sag*2-7} ${x1} 11`;
+    const by=(9+sag*2-9+9)/4+ (sag*2-9-9)/4,ci=i%C.length,r=((rnd()*16-8)).toFixed(1);
+    const d=(-(i*0.16)%2.6).toFixed(2),sw=(-rnd()*3).toFixed(2);
+    bulbs+=`<g class="lb" transform="translate(${mx} ${(sag-1).toFixed(1)})" style="--d:${d}s;--s:${sw}s;--r:${r}deg"><g class="sw">
+      <circle class="halo" cx="0" cy="20" r="24" fill="url(#hl${ci})"/>
+      <path class="glass" d="M-5 8 C-10 13 -7 23 0 30 C7 23 10 13 5 8 Z" fill="url(#gl${ci})"/>
+      <ellipse cx="-2.4" cy="14" rx="1.4" ry="3.4" fill="#fff" opacity=".7"/>
+      <rect x="-4.6" y="0" width="9.2" height="9" rx="1.6" fill="#2c4a38"/>
+      <path d="M-4.6 3 h9.2 M-4.6 6 h9.2" stroke="#4f7a60" stroke-width="1"/>
+    </g></g>`;
+  }
+  g.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs>${defs}</defs>
+    <path d="M-10 4 Q${W/4} 7 ${W/2} 4 T${W+10} 4" stroke="#3a2412" stroke-width="3" fill="none"/><g stroke-width="1.5" stroke-linecap="round">${needles}</g>${berries}
+    <path d="${wire}" stroke="#062314" stroke-width="2" fill="none"/><path d="${wire2}" stroke="#0e3b24" stroke-width="1.4" fill="none"/>
+    ${bulbs}</svg>`;
+}
+drawGarland();
+{let gw=innerWidth,gt;addEventListener('resize',()=>{if(Math.abs(innerWidth-gw)<40)return;clearTimeout(gt);gt=setTimeout(()=>{gw=innerWidth;drawGarland()},200)})}
 
 /* ---------- sound: synthesized bells, sleigh bells and music ---------- */
 let ac=null,master,musicG,sfxG,noise=null,seqId=null,seqSt=null;

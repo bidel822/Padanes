@@ -273,7 +273,7 @@ function draw(names,excl){
     if(i===givers.length)return true;
     if(++steps>200000)return false;
     const g=givers[i];
-    for(const r of shuffle(names.filter(n=>n!==g&&!used.has(n)&&!bad.has(g+'\u0001'+n)))){
+    for(const r of shuffle(names.filter(n=>n!==g&&!used.has(n)&&!bad.has(g+'\u0001'+n)&&res[n]!==g))){
       used.add(r);res[g]=r;if(bt(i+1))return true;used.delete(r);
     }
     return false;
@@ -631,10 +631,10 @@ function renderAdmin(){
     </section>
     <section class="panel full">
       <div class="row" style="justify-content:space-between;align-items:center"><h3 style="flex:1 1 200px">Sorteggio ${LABEL[k].toLowerCase()} <span class="badge ${locked?'':'no'}">${locked?'Fatto':'Da fare'}</span></h3>
-      <div class="ctl" style="flex:0 0 auto"><button class="gold" id="run" ${locked||d.names.length<2?'disabled':''}>Avvia sorteggio</button><button id="reset" ${locked?'':'disabled'}>Reset sorteggio</button></div></div>
+      <div class="ctl" style="flex:0 0 auto"><button class="gold" id="run" ${locked||d.names.length<3?'disabled':''}>Avvia sorteggio</button><button id="reset" ${locked?'':'disabled'}>Reset sorteggio</button></div></div>
       <p class="err" id="rerr"></p>
       ${locked?`<p class="note">Estratto il ${esc(new Date(d.at).toLocaleString('it-IT'))}. Gli abbinamenti sono visibili nella sezione <a href="#${k==='kids'?'bambini':'adulti'}">${LABEL[k]}</a>.</p>
-      <details><summary style="cursor:pointer;margin-top:10px;font-weight:700">Vedi gli abbinamenti</summary><ul class="res">${d.pairs.map(p=>`<li>${esc(p.from)} → <b>${esc(p.to)}</b></li>`).join('')}</ul></details>`:'<p class="note">Servono almeno 2 partecipanti; con le esclusioni ne servono di più.</p>'}
+      <details><summary style="cursor:pointer;margin-top:10px;font-weight:700">Vedi gli abbinamenti</summary><ul class="res">${d.pairs.map(p=>`<li>${esc(p.from)} → <b>${esc(p.to)}</b></li>`).join('')}</ul></details>`:'<p class="note">Servono almeno 3 partecipanti, perché nessuno può ricambiare chi l'ha pescato (se Mario regala ad Alice, Alice non regala a Mario). Con le esclusioni ne servono di più.</p>'}
     </section>
     <section class="panel full">
       <h3>Credenziali di accesso</h3>
@@ -664,7 +664,7 @@ function renderAdmin(){
   app.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{d.excl.splice(+b.dataset.rx,1);await commit(k)});
   $('run').onclick=async()=>{
     const res=draw(d.names,d.excl);
-    if(!res){$('rerr').textContent='Impossibile trovare abbinamenti validi con queste esclusioni. Rimuovine qualcuna o aggiungi partecipanti.';return}
+    if(!res){$('rerr').textContent='Impossibile trovare abbinamenti validi: con queste esclusioni, e senza scambi reciproci, i nomi non bastano. Rimuovi qualche esclusione o aggiungi partecipanti.';return}
     d.pairs=res;d.at=new Date().toISOString();flash=`Sorteggio ${LABEL[k].toLowerCase()} completato!`;await commit(k);
   };
   $('reset').onclick=()=>ask('Reset del sorteggio',`Gli abbinamenti ${LABEL[k].toLowerCase()} verranno cancellati e potrai rifare il sorteggio.`,async()=>{d.pairs=null;d.at=null;flash='Sorteggio azzerato.';await commit(k)});

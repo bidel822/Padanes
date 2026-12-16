@@ -634,7 +634,7 @@ function renderAdmin(){
       <div class="ctl" style="flex:0 0 auto"><button class="gold" id="run" ${locked||d.names.length<3?'disabled':''}>Avvia sorteggio</button><button id="reset" ${locked?'':'disabled'}>Reset sorteggio</button></div></div>
       <p class="err" id="rerr"></p>
       ${locked?`<p class="note">Estratto il ${esc(new Date(d.at).toLocaleString('it-IT'))}. Gli abbinamenti sono visibili nella sezione <a href="#${k==='kids'?'bambini':'adulti'}">${LABEL[k]}</a>.</p>
-      <details><summary style="cursor:pointer;margin-top:10px;font-weight:700">Vedi gli abbinamenti</summary><ul class="res">${d.pairs.map(p=>`<li>${esc(p.from)} → <b>${esc(p.to)}</b></li>`).join('')}</ul></details>`:'<p class="note">Servono almeno 3 partecipanti, perché nessuno può ricambiare chi l'ha pescato (se Mario regala ad Alice, Alice non regala a Mario). Con le esclusioni ne servono di più.</p>'}
+      <details><summary style="cursor:pointer;margin-top:10px;font-weight:700">Vedi gli abbinamenti</summary><ul class="res">${d.pairs.map(p=>`<li>${esc(p.from)} → <b>${esc(p.to)}</b></li>`).join('')}</ul></details>`:'<p class="note">Servono almeno 3 partecipanti, perché nessuno può ricambiare chi l’ha pescato (se Mario regala ad Alice, Alice non regala a Mario). Con le esclusioni ne servono di più.</p>'}
     </section>
     <section class="panel full">
       <h3>Credenziali di accesso</h3>

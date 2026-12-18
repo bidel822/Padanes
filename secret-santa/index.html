@@ -148,10 +148,18 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .lstage.idle .sg:nth-child(2n) .sgi{animation-delay:-1.1s}
 .sg.hop .sgi{animation:hop .42s ease-out}
 @keyframes hop{40%{transform:translateY(-30px) rotate(-10deg) scale(1.08)}}
-.sack{position:absolute;left:50%;bottom:0;width:190px;margin-left:-95px;opacity:0;transform:scale(.4) translateY(40px);transition:.5s cubic-bezier(.2,1.5,.4,1);filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
-.sack.show{opacity:1;transform:none}
-.sack.bounce{animation:sackb .7s}
-@keyframes sackb{30%{transform:scale(1.14,.86)}60%{transform:scale(.94,1.08)}}
+.lstage.anim .sg{transition:none}
+.sg{transform-origin:55px 55px;will-change:transform}
+.sackb,.sackf{position:absolute;width:190px;height:180px;opacity:0;transform-origin:50% 100%;transform:translateY(70px) scale(.4);transition:opacity .5s,transform .7s cubic-bezier(.2,1.5,.4,1);pointer-events:none}
+.sackb{z-index:1}.sackf{z-index:40;filter:drop-shadow(0 10px 16px rgba(0,0,0,.4))}
+.sackb.show,.sackf.show{opacity:1;transform:none}
+.sackf .openS,.sackf .tiedS{transition:opacity .3s}
+.sackf .tiedS,.sackf.tied .openS{opacity:0}
+.sackf.tied .tiedS{opacity:1}
+.sackf.gulp{animation:gulp .4s ease-out}
+@keyframes gulp{35%{transform:scale(1.1,.88)}70%{transform:scale(.96,1.05)}}
+.sackf.jump{animation:jump 1s cubic-bezier(.3,.6,.4,1)}
+@keyframes jump{25%{transform:scale(1.12,.86)}45%{transform:translateY(-60px) scale(.94,1.08) rotate(-4deg)}70%{transform:translateY(0) scale(1.14,.86)}85%{transform:scale(.97,1.04)}}
 .lctl{text-align:center}
 #draw{font-family:"Mountains of Christmas",serif;font-size:clamp(26px,5vw,38px);padding:10px 34px;min-height:60px}
 #draw:not(:disabled){animation:hint 1.6s ease-in-out infinite}
@@ -429,14 +437,18 @@ const stopReveal=()=>{timers.forEach(clearTimeout);timers=[];if(typeof closeReve
 const opened={kids:new Set(),adults:new Set()},drawnAt={},started={},shown={};
 /* ---------- launching the draw from the section page, with a gift-shuffle animation ---------- */
 let drawing=false;
-const sackSVG=`<svg class="sack" viewBox="0 0 200 190" aria-hidden="true"><defs><radialGradient id="sk" cx=".4" cy=".4" r=".8"><stop offset="0" stop-color="#e0394f"/><stop offset=".7" stop-color="#a50f25"/><stop offset="1" stop-color="#6e0816"/></radialGradient></defs>
-  <path d="M60 52 C20 80 10 150 40 176 C70 192 130 192 160 176 C190 150 180 80 140 52 Z" fill="url(#sk)"/>
-  <path d="M60 52 C70 40 130 40 140 52 C128 62 72 62 60 52 Z" fill="#7e0a1c"/>
-  <path d="M62 50 C58 30 76 18 92 30 C96 18 104 18 108 30 C124 18 142 30 138 50" fill="#a50f25"/>
-  <path d="M58 58 C80 70 120 70 142 58" stroke="#f4c542" stroke-width="7" fill="none" stroke-linecap="round"/>
-  <path d="M100 64 c-14 18 -28 22 -34 34 M100 64 c14 18 28 22 34 34" stroke="#f4c542" stroke-width="4" fill="none" stroke-linecap="round"/>
+const sackBack=`<svg class="sackb" viewBox="0 0 200 190" aria-hidden="true"><ellipse cx="100" cy="56" rx="50" ry="15" fill="#3d040e"/><path d="M50 56 A50 15 0 0 1 150 56" fill="none" stroke="#b3132b" stroke-width="7"/></svg>`;
+const sackFront=`<svg class="sackf" viewBox="0 0 200 190" aria-hidden="true"><defs><radialGradient id="sk" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#e8455a"/><stop offset=".65" stop-color="#a50f25"/><stop offset="1" stop-color="#650714"/></radialGradient></defs>
+  <ellipse cx="100" cy="184" rx="70" ry="7" fill="#000" opacity=".35"/>
+  <g class="openS"><path d="M50 56 C14 86 8 150 40 176 C70 192 130 192 160 176 C192 150 186 86 150 56 A50 15 0 0 1 50 56 Z" fill="url(#sk)"/>
+    <path d="M50 56 A50 15 0 0 0 150 56" fill="none" stroke="#d42a42" stroke-width="9"/><path d="M50 58 A50 15 0 0 0 150 58" fill="none" stroke="#f4c542" stroke-width="3.5"/></g>
+  <g class="tiedS"><path d="M80 62 C30 84 10 150 40 176 C70 192 130 192 160 176 C190 150 170 84 120 62 Z" fill="url(#sk)"/>
+    <path d="M72 62 C58 34 82 20 92 38 C96 22 104 22 108 38 C118 20 142 34 128 62 Z" fill="#b3132b"/>
+    <path d="M74 62 C90 70 110 70 126 62" stroke="#f4c542" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M100 66 c-16 -16 -34 -8 -20 4 Z M100 66 c16 -16 34 -8 20 4 Z" fill="#f4c542"/><circle cx="100" cy="66" r="4.5" fill="#d9a521"/>
+    <path d="M98 70 l-10 22 M102 70 l10 22" stroke="#f4c542" stroke-width="4" stroke-linecap="round"/></g>
   <path d="M100 140 l7 -14 7 14 -14 -9 h14 z" fill="#f4c542" opacity=".9"/>
-  <path d="M70 90 C60 120 62 150 74 170" stroke="#fff" stroke-width="5" fill="none" opacity=".18" stroke-linecap="round"/></svg>`;
+  <path d="M68 92 C58 122 60 150 72 170" stroke="#fff" stroke-width="5" fill="none" opacity=".16" stroke-linecap="round"/></svg>`;
 function launchSlots(n,W){
   const cols=Math.max(2,Math.min(n,Math.floor(W/118))),cw=W/cols,rows=Math.ceil(n/cols);
   return {rows,pos:Array.from({length:n},(_,i)=>[Math.round((i%cols)*cw+(cw-110)/2),Math.floor(i/cols)*140])};
@@ -444,7 +456,7 @@ function launchSlots(n,W){
 function renderLaunch(k,title){
   const d=S[k],names=d.names.slice(0,16);
   app.innerHTML=`<div class="shead"><div><h2>${title}</h2><p id="lsub">${d.names.length} partecipanti pronti. Lanciate il sorteggio!</p></div></div>
-    <div class="launch"><div class="lstage idle" id="lstage">${names.map((n,i)=>{const [c1,c2]=GIFTS[i%GIFTS.length];return `<div class="sg" data-i="${i}"><div class="sgi">${giftSVG(c1,c2)}<span class="tag">${esc(n)}</span></div></div>`}).join('')}${sackSVG}</div>
+    <div class="launch"><div class="lstage idle" id="lstage">${sackBack}${names.map((n,i)=>{const [c1,c2]=GIFTS[i%GIFTS.length];return `<div class="sg" data-i="${i}"><div class="sgi">${giftSVG(c1,c2)}<span class="tag">${esc(n)}</span></div></div>`}).join('')}${sackFront}</div>
     <div class="lctl"><button class="gold" id="draw">Lancia il sorteggio</button><p class="err" id="derr" role="status"></p></div></div>`;
   const stage=document.getElementById('lstage');
   const place=()=>{
@@ -475,36 +487,70 @@ async function launchDraw(k,stage,names,place){
   const tiles=[...stage.querySelectorAll('.sg')],tags=tiles.map(t=>t.querySelector('.tag')),all=S[k].names;
   const finish=()=>{drawing=false;render()};
   if(reduce){sub.textContent='Sorteggio completato!';sfxFinale();timers.push(setTimeout(finish,1200));return}
+  const W=stage.clientWidth,small=W<600,H=Math.max(small?470:520,parseFloat(stage.style.height)||0);
+  const start=tiles.map(el=>{const m=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform);return m?[+m[1]+55,+m[2]+55]:[W/2,100]});
+  stage.style.height=H+'px';stage.classList.add('anim');
+  const sm=small?.7:1,cx=W/2,cy=small?135:150,RX=Math.min(W*.37,330),RY=small?44:62;
+  const sb=stage.querySelector('.sackb'),sf=stage.querySelector('.sackf'),sTop=H-190;
+  for(const e of [sb,sf]){e.style.left=(cx-95)+'px';e.style.top=sTop+'px'}
+  const mx=cx,my=sTop+52;
+  const n=tiles.length,base=tiles.map((_,i)=>i/n*Math.PI*2-Math.PI/2);
+  const GATHER=1000,SPIN_END=5200,FLY_START=5400,GAP=Math.max(260,Math.min(480,3800/n)),FLY=780;
+  const ease=u=>u<.5?2*u*u:1-(-2*u+2)**2/2;
+  const flying=new Map(),done=new Set();let phi=0,last=null,launched=0,half=0,trailT=0,tied=false;
+  const T0=performance.now();
+  const spin=setInterval(()=>tags.forEach(t=>t.textContent=all[Math.floor(Math.random()*all.length)]),80);
   sfxDrum();
-  const spin=setInterval(()=>tags.forEach(t=>t.textContent=all[Math.floor(Math.random()*all.length)]),85);
-  let order=tiles.map((_,i)=>i);
-  const rounds=10;
-  for(let r=0;r<rounds;r++)timers.push(setTimeout(()=>{
-    order=shuffle(order);
-    const {pos}=launchSlots(tiles.length,stage.clientWidth);
-    tiles.forEach((el,i)=>{el.dataset.slot=order[i];el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');el.style.transform=`translate(${pos[order[i]][0]}px,${pos[order[i]][1]}px)`});
-    sfxSwap(r);
-  },300+r*430));
-  const tSack=300+rounds*430+200;
-  timers.push(setTimeout(()=>{
-    clearInterval(spin);tags.forEach(t=>t.textContent='?');
-    sub.textContent='Tutti nel sacco di Babbo Natale…';
-    stage.classList.add('sacked');place();
-    const sack=stage.querySelector('.sack');sack.classList.add('show');
-    const W=stage.clientWidth,H=parseFloat(stage.style.height);
-    tiles.forEach((el,i)=>timers.push(setTimeout(()=>{
-      el.classList.add('in');el.style.transform=`translate(${W/2-55}px,${H-170}px) scale(.18) rotate(${i%2?40:-40}deg)`;el.style.opacity='0';
-      sfxPlop(i);
-    },500+i*120)));
-    const tEnd=500+tiles.length*120+500;
-    timers.push(setTimeout(()=>{
-      sack.classList.add('bounce');sfxFinale();
-      const r=sack.getBoundingClientRect();burst(r.left+r.width/2,r.top+20,1.5);
-      for(let j=0;j<3;j++)timers.push(setTimeout(()=>firework(innerWidth*(.2+Math.random()*.6),innerHeight*(.15+Math.random()*.3)),300+j*450));
-      sub.textContent='Sorteggio completato! I pacchi sono pronti sotto l’albero.';
-    },tEnd));
-    timers.push(setTimeout(finish,tEnd+3000));
-  },tSack));
+  const setT=(el,x,y,sc,r,z)=>{el.style.transform=`translate(${(x-55).toFixed(1)}px,${(y-55).toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${sc.toFixed(3)})`;el.style.zIndex=z};
+  const stageXY=(x,y)=>{const r=stage.getBoundingClientRect();return [r.left+x,r.top+y]};
+  const ringPos=(i,t)=>{const th=base[i]+phi,dep=(Math.sin(th)+1)/2;return {x:cx+RX*Math.cos(th),y:cy+RY*Math.sin(th),s:sm*(.7+.34*dep),r:Math.sin(th*2+t/260)*7,z:10+Math.round(dep*10),dep}};
+  const step=now=>{
+    if(!drawing)return;
+    const t=now-T0,dt=last===null?0:Math.min(.05,(now-last)/1000);last=now;
+    /* angular speed: still while gathering, a fast whirl, then a slow turn */
+    const w=t<GATHER?0:t<SPIN_END?1+10*Math.sin(Math.PI*(t-GATHER)/(SPIN_END-GATHER)):1.1;
+    phi+=w*dt;
+    if(Math.floor(phi/Math.PI)>half){half=Math.floor(phi/Math.PI);if(t<SPIN_END)sfxSwap(half%8)}
+    if(t>3000&&!sb.classList.contains('show')){sb.classList.add('show');sf.classList.add('show')}
+    if(t>=FLY_START&&launched<n&&t>=FLY_START+launched*GAP){
+      if(launched===0){clearInterval(spin);tags.forEach(x=>x.textContent='?');sub.textContent='Tutti nel sacco di Babbo Natale…'}
+      let best=-1,bd=-9;for(let i=0;i<n;i++)if(!flying.has(i)&&!done.has(i)){const d=ringPos(i,t).dep;if(d>bd){bd=d;best=i}}
+      const rp=ringPos(best,t);flying.set(best,{t0:t,x:rp.x,y:rp.y,s:rp.s,r:rp.r});launched++;sfxLaunch();
+    }
+    for(let i=0;i<n;i++){
+      if(done.has(i))continue;const el=tiles[i];
+      const f=flying.get(i);
+      if(f){
+        const u=Math.min(1,(t-f.t0)/FLY);
+        const x=f.x+(mx-f.x)*ease(u),y=f.y+(my-f.y)*u-170*4*u*(1-u)+(u>.8?(u-.8)/.2*48:0);
+        setT(el,x,y,f.s+(sm*.55-f.s)*u,f.r+380*u,u>.8?5:30);
+        if(u>=1){done.add(i);el.style.opacity='0';sf.classList.remove('gulp');void sf.getBoundingClientRect();sf.classList.add('gulp');
+          const [px,py]=stageXY(mx,my);puff(px,py);sfxPlop(done.size)}
+        continue;
+      }
+      const rp=ringPos(i,t);
+      if(t<GATHER){const u=ease(t/GATHER);setT(el,start[i][0]+(rp.x-start[i][0])*u,start[i][1]+(rp.y-start[i][1])*u-50*Math.sin(Math.PI*u),sm+(rp.s-sm)*u,rp.r*u,rp.z)}
+      else setT(el,rp.x,rp.y+Math.sin(t/180+i)*3,rp.s,rp.r,rp.z);
+    }
+    /* a trail of sparkles while the ring whirls */
+    if(w>5&&t-trailT>70){trailT=t;const i=Math.floor(Math.random()*n);if(!done.has(i)&&!flying.has(i)){const rp=ringPos(i,t),[px,py]=stageXY(rp.x,rp.y);
+      for(let j=0;j<3;j++)parts.push(flake(px+(Math.random()-.5)*50,py+(Math.random()-.5)*40,(Math.random()-.5)*2,-Math.random()));
+      parts.push(conf(px,py,(Math.random()-.5)*3,-2-Math.random()*2));if(!fxOn){fxOn=true;requestAnimationFrame(fxTick)}}}
+    if(done.size===n&&!tied){
+      tied=true;
+      timers.push(setTimeout(()=>{sb.classList.remove('show');sf.classList.add('tied');sfxTie()},350));
+      timers.push(setTimeout(()=>{
+        sf.classList.remove('gulp');sf.classList.add('jump');sfxFinale();
+        timers.push(setTimeout(()=>{const r=sf.getBoundingClientRect();burst(r.left+r.width/2,r.top+40,1.6)},300));
+        for(let j=0;j<4;j++)timers.push(setTimeout(()=>firework(innerWidth*(.15+Math.random()*.7),innerHeight*(.12+Math.random()*.3)),500+j*420));
+        sub.textContent='Sorteggio completato! I pacchi sono pronti sotto l’albero.';
+      },1000));
+      timers.push(setTimeout(finish,4600));
+      return;
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 function renderSection(k){
@@ -1010,6 +1056,12 @@ function sfxDeal(i){
 function sfxSwap(r){
   if(!canSfx())return;const t=ac.currentTime;
   tone('sine',300+r*40,900+r*60,t,.18,.12,sfxG);jingle(t+.05,.22,sfxG);tone('sine',140,90,t+.36,.08,.18,sfxG);
+}
+function sfxLaunch(){
+  if(!canSfx())return;const t=ac.currentTime;tone('sine',260,1100,t,.3,.14,sfxG);jingle(t,.15,sfxG);
+}
+function sfxTie(){
+  if(!canSfx())return;const t=ac.currentTime;for(let i=0;i<5;i++)jingle(t+i*.05,.3,sfxG);bell(hz('G6'),t+.2,1.2,.2,sfxG);bell(hz('C7'),t+.3,1.4,.2,sfxG);
 }
 function sfxPlop(i){
   if(!canSfx())return;const t=ac.currentTime;

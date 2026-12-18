@@ -156,14 +156,14 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sackf .openS,.sackf .tiedS{transition:opacity .3s}
 .sackf .tiedS,.sackf.tied .openS{opacity:0}
 .sackf.tied .tiedS{opacity:1}
-.sackf.gulp{animation:gulp .4s ease-out}
+.sackf.gulp,.sackb.gulp{animation:gulp .4s ease-out}
 @keyframes gulp{35%{transform:scale(1.1,.88)}70%{transform:scale(.96,1.05)}}
-.sackf.jump{animation:jump 1s cubic-bezier(.3,.6,.4,1)}
+.sackf.jump,.sackb.jump{animation:jump 1s cubic-bezier(.3,.6,.4,1)}
 @keyframes jump{25%{transform:scale(1.12,.86)}45%{transform:translateY(-60px) scale(.94,1.08) rotate(-4deg)}70%{transform:translateY(0) scale(1.14,.86)}85%{transform:scale(.97,1.04)}}
-.sackf.wiggle{animation:wiggle 1.5s ease-in-out}
+.sackf.wiggle,.sackb.wiggle{animation:wiggle 1.5s ease-in-out}
 @keyframes wiggle{10%{transform:rotate(-5deg) scale(1.02)}20%{transform:rotate(5deg)}30%{transform:rotate(-7deg) scale(1.05,.97)}40%{transform:rotate(7deg)}50%{transform:rotate(-9deg) scale(1.07,.95)}60%{transform:rotate(9deg)}70%{transform:rotate(-6deg) scale(1.1,.9)}80%{transform:rotate(4deg) scale(1.12,.88)}100%{transform:scale(1.16,.84)}}
 .lstage.charge .sackf{filter:drop-shadow(0 0 22px rgba(244,197,66,.8)) drop-shadow(0 10px 16px rgba(0,0,0,.4));transition:filter 1.2s}
-.sackf.pop{animation:popopen .7s cubic-bezier(.2,1.6,.4,1)}
+.sackf.pop,.sackb.pop{animation:popopen .7s cubic-bezier(.2,1.6,.4,1)}
 @keyframes popopen{0%{transform:scale(1.16,.84)}45%{transform:scale(.9,1.14) translateY(-14px)}100%{transform:none}}
 .sackb .inglow{opacity:0;transition:opacity .6s}
 .lstage.glow .sackb .inglow{opacity:1;animation:inglow 1.4s ease-in-out infinite alternate}
@@ -174,11 +174,11 @@ nav .right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   clip-path:polygon(50% 100%,0 0,100% 0);animation:beams 1.2s ease-out both,beamsway 3s 1.2s ease-in-out infinite alternate}
 @keyframes beams{from{opacity:0;transform:scaleY(.1)}to{opacity:1;transform:none}}
 @keyframes beamsway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
-.emerge{position:absolute;width:360px;display:grid;justify-items:center;transform-origin:50% 100%;animation:emerge 1.7s cubic-bezier(.25,1.1,.35,1) both}
+.emerge{position:absolute;width:420px;display:grid;justify-items:center;transform-origin:50% 100%;animation:emerge 1.7s cubic-bezier(.25,1.1,.35,1) both}
 @keyframes emerge{0%{transform:translateY(calc(var(--gw) + 150px)) scale(.2);opacity:0;z-index:5}10%{opacity:1}58%{transform:translateY(70px) scale(.72);z-index:5}59%{z-index:45}82%{transform:translateY(-16px) scale(1.04);z-index:45}100%{transform:none;z-index:45}}
 .emerge .startgift{padding:0}
 .emerge .startgift .gift{width:var(--gw);filter:drop-shadow(0 0 40px rgba(255,230,140,.75))}
-.emerge .startgift .go{opacity:0;animation:goin .5s 1.6s cubic-bezier(.2,1.6,.4,1) forwards,hint 1.6s 2.2s ease-in-out infinite;font-size:clamp(24px,4.5vw,36px);white-space:nowrap}
+.emerge .startgift .go{opacity:0;animation:goin .5s 1.6s cubic-bezier(.2,1.6,.4,1) forwards,hint 1.6s 2.2s ease-in-out infinite;font-size:clamp(28px,6vw,46px);padding:10px 34px;white-space:nowrap}
 @keyframes goin{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 .emerge .startgift.open .go{animation:none;opacity:0;transition:opacity .3s}
 .lctl{text-align:center}
@@ -508,9 +508,10 @@ async function launchDraw(k,stage,names,place){
   const tiles=[...stage.querySelectorAll('.sg')],tags=tiles.map(t=>t.querySelector('.tag')),all=S[k].names;
   const finish=()=>{drawing=false;render()};
   if(reduce){sub.textContent='Sorteggio completato!';sfxFinale();timers.push(setTimeout(finish,1200));return}
-  const W=stage.clientWidth,small=W<600,H=Math.max(small?470:520,parseFloat(stage.style.height)||0);
+  const W=stage.clientWidth,small=W<600,H=Math.max(small?540:600,parseFloat(stage.style.height)||0);
   const start=tiles.map(el=>{const m=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform);return m?[+m[1]+55,+m[2]+55]:[W/2,100]});
   stage.style.height=H+'px';stage.classList.add('anim');
+  timers.push(setTimeout(()=>{const r=stage.getBoundingClientRect();if(r.bottom>innerHeight)scrollBy({top:Math.min(r.bottom-innerHeight+12,r.top-70),behavior:'smooth'})},550));
   const sm=small?.7:1,cx=W/2,cy=small?135:150,RX=Math.min(W*.37,330),RY=small?44:62;
   const sb=stage.querySelector('.sackb'),sf=stage.querySelector('.sackf'),sTop=H-190;
   for(const e of [sb,sf]){e.style.left=(cx-95)+'px';e.style.top=sTop+'px'}
@@ -545,7 +546,7 @@ async function launchDraw(k,stage,names,place){
         const u=Math.min(1,(t-f.t0)/FLY);
         const x=f.x+(mx-f.x)*ease(u),y=f.y+(my-f.y)*u-170*4*u*(1-u)+(u>.8?(u-.8)/.2*48:0);
         setT(el,x,y,f.s+(sm*.55-f.s)*u,f.r+380*u,u>.8?5:30);
-        if(u>=1){done.add(i);el.style.opacity='0';sf.classList.remove('gulp');void sf.getBoundingClientRect();sf.classList.add('gulp');
+        if(u>=1){done.add(i);el.style.opacity='0';for(const e of [sb,sf]){e.classList.remove('gulp');void e.getBoundingClientRect();e.classList.add('gulp')}
           const [px,py]=stageXY(mx,my);puff(px,py);sfxPlop(done.size)}
         continue;
       }
@@ -561,10 +562,10 @@ async function launchDraw(k,stage,names,place){
       tied=true;
       /* close the sack, let it rumble, then burst it open and lift out the start gift */
       timers.push(setTimeout(()=>{sb.classList.remove('show');sf.classList.add('tied');sfxTie()},350));
-      timers.push(setTimeout(()=>{sub.textContent='Il sacco è pieno di magia…';sf.classList.remove('gulp');sf.classList.add('wiggle');stage.classList.add('charge');sfxDrum()},1100));
+      timers.push(setTimeout(()=>{sub.textContent='Il sacco è pieno di magia…';for(const e of [sb,sf]){e.classList.remove('gulp');e.classList.add('wiggle')}stage.classList.add('charge');sfxDrum()},1100));
       timers.push(setTimeout(()=>{
-        sf.classList.remove('wiggle','tied');sf.classList.add('pop');
         sb.style.transition='none';sb.classList.add('show');void sb.getBoundingClientRect();sb.style.transition='';
+        sf.classList.remove('tied');for(const e of [sb,sf]){e.classList.remove('wiggle');e.classList.add('pop')}
         stage.classList.add('glow');
         const beams=document.createElement('div');beams.className='beams';beams.style.left=(mx-220)+'px';beams.style.top=(my-420)+'px';stage.appendChild(beams);
         const [px,py]=stageXY(mx,my);burst(px,py-10,1.6);
@@ -575,8 +576,8 @@ async function launchDraw(k,stage,names,place){
       },2700));
       timers.push(setTimeout(()=>{
         const em=document.createElement('div');em.className='emerge';
-        const gw=small?170:210;em.style.setProperty('--gw',gw+'px');
-        em.style.left=(mx-180)+'px';em.style.top=(sTop-gw-84)+'px';
+        const gw=small?Math.min(240,W*.62):290;em.style.setProperty('--gw',gw+'px');
+        em.style.left=(mx-210)+'px';em.style.top=(sTop-gw-96)+'px';
         em.innerHTML=`<button class="startgift" id="start">${giftSVG('#c8102e','#f4c542')}<span class="go">Inizia l’estrazione</span></button>`;
         stage.appendChild(em);sfxName();
         timers.push(setTimeout(()=>{sub.textContent='Tocca il pacco per iniziare l’estrazione!';sfxName()},1700));
